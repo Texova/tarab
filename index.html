@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tarab طرب</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tarab">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2b26a8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar">
+  <h1 lang="ar">طرب</h1>
+  <button id="play" class="go"><b lang="ar">إيقاع</b><i>Start</i></button>
+  <button id="sync" class="t"><b lang="ar">تزامن</b><i>Sync start</i></button>
+  <button id="intro" class="t"><b lang="ar">مقدمة</b><i>Intro</i></button>
+  <div id="vars" role="group" aria-label="Variation"></div>
+  <button id="fillb" class="t"><b lang="ar">فراغ</b><i>Fill</i></button>
+  <button id="brk" class="t"><b lang="ar">قفلة</b><i>Break</i></button>
+  <button id="end" class="t"><b lang="ar">نهاية</b><i>Ending</i></button>
+  <div id="tempo"><button id="bm" aria-label="Slower">−</button><button id="tap"><b id="bpm">100</b><i>tap tempo</i></button><button id="bp" aria-label="Faster">+</button></div>
+  <div id="lamps" aria-hidden="true"></div>
+  <button id="rec" class="t"><b lang="ar">تسجيل</b><i>Record</i></button>
+  <button id="mixb" class="t"><b lang="ar">ميكسر</b><i>Mixer, settings</i></button>
+</header>
+<main id="mid">
+  <section id="sounds"><h2><span lang="ar">الأصوات</span> Sounds</h2><div id="slots"></div></section>
+  <section id="styles"><h2><span lang="ar">الإيقاعات</span> Iqa'at</h2><nav id="cats"></nav><div id="slist" class="list"></div></section>
+  <section id="maqams"><h2><span lang="ar">المقامات</span> Maqam <em id="now"></em></h2><div id="tonics"></div><div id="mlist" class="list"></div>
+    <div id="bassrow"><div class="seg" id="rmode"></div><div id="degs"></div></div></section>
+  <div id="sheet" hidden></div>
+</main>
+<div id="perf">
+  <div id="regs"></div>
+  <button id="legato" class="t"><b lang="ar">ربط</b><i>Connected</i></button>
+  <button id="orn" class="t"><b lang="ar">زخرفة</b><i>Ornament</i></button>
+  <button id="rash" class="t"><b lang="ar">رش</b><i>Tremolo</i></button>
+  <button id="hold" class="t"><b lang="ar">تثبيت</b><i>Hold</i></button>
+  <button id="echob" class="t" aria-haspopup="dialog"><b lang="ar">صدى</b><i>Echo</i></button>
+  <span class="gap"></span>
+  <div class="step"><button id="od" aria-label="Octave down">◂</button><span id="oct"></span><button id="ou" aria-label="Octave up">▸</button></div>
+  <div class="step"><button id="kz" aria-label="Fewer, wider keys">−</button><span>keys</span><button id="kZ" aria-label="More, narrower keys">+</button></div>
+</div>
+<div id="qt"><button id="scope" class="t"></button><div id="qs"></div></div>
+<div id="keys" aria-label="Keyboard"></div>
+<div id="pop" hidden></div>
+<div id="start"><div><svg viewBox="-50 -50 100 100" aria-hidden="true"><use href="#star"/></svg><h1 lang="ar">طرب</h1><p>Moroccan and Arabic keyboard</p><button id="go" disabled><span id="load">Loading sounds</span></button><small id="tip"></small></div></div>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <g id="star"><path d="M0-44 12.9-31.1H31.1V-12.9L44 0 31.1 12.9V31.1H12.9L0 44-12.9 31.1H-31.1V12.9L-44 0-31.1-12.9V-31.1H-12.9Z" fill="currentColor"/></g></defs></svg>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
