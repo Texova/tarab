@@ -43,5 +43,5 @@ export class Player {
   /** the tuning changed under the fingers */
   retune() { for (const d of [...this.down.values(), ...this.latched]) if (d.note?.on) { const p = this.tuning.pitch(d.key); if (Math.abs(p - d.note.p) > .001) this.E.repitch(d.note, p, .05); } }
   panic() { [...this.down.keys()].forEach(id => this.release(id)); this.latched.forEach(d => this.end(d)); this.latched = []; for (const v of this.E.voices) this.E.stop(v, this.now, .08); this.onkeys(); }
-  tick(until) { if (this.rash) this.E.rash(this.notes(), until); else for (const n of this.notes()) n.pl.forEach(a => a.next = Math.max(a.next, this.now + .03)); }
+  tick(until) { this.E.rash(this.notes(), until, this.rash); }
 }

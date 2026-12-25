@@ -1,6 +1,6 @@
 // The rhythm section. It keeps one unbroken beat: whatever changes (iqa', variation, tempo relation,
 // maqam, bass note), the change lands on a bar line of that same beat.
-import { STYLES, LAYERS, STROKES, PLAYERS, parse, pick } from './rhythms.js';
+import { STYLES, LAYERS, STROKES, PLAYERS, HANDS, parse, pick } from './rhythms.js';
 import { mod } from './maqam.js';
 
 const cache = new Map();
@@ -16,6 +16,8 @@ export function compile(style, v) {
   }
   cache.set(key, out); return out;
 }
+/** a source of chance that always tells the same story for the same name: every iqa' keeps its own figures */
+function fate(name) { let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const at = (bars, bar, step) => bars ? bars[bar % bars.length].filter(e => e[0] === step) : [];
 // one beat of fill, by how the beat divides
 const FILL = { 6: ['T.k.T.', 'TkTkTk', 'D.T.kk', 'T.kkTk', 'TkkTkk'], 4: ['T.kk', 'TkTk', 'D.Tk', 'TTkk', 'T.TT'], end6: ['T.T.TT', 'TkTkTT', 'S.TkTT'], end4: ['T.TT', 'TkTT', 'TTTT'] };
@@ -52,10 +54,11 @@ export class Arranger {
   fits() { return !!this.fill || this.step <= this.style.m.n - this.fillLen() * this.style.m.s; }
 
   /** where in time a step falls inside its beat. Measured from real qraqeb playing: the three strokes of a ternary beat fall at
-      0, 43 and 72 % (not 33 and 67), a gallop; other Moroccan ternary styles take part of that lean. Binary styles swing late. */
+      0, 43 and 72 % (not 33 and 67), a gallop. Chaabi, swaken and dakka songs: the second stroke late, at 37 to 38 %, the third early, at 61 to 68 %.
+      Binary styles swing late. */
   warp(x, s, sway) {
     const k = sway * this.sway; if (!k || x === 0) return x;
-    const P = s === 6 ? [[0, 0], [1 / 3, 1 / 3 + .095 * k], [2 / 3, 2 / 3 + .055 * k], [1, 1]] : this.style.gallop ? [[0, 0], [.25, .25 + .04 * k], [.5, .5 + .04 * k], [.75, .75 - .06 * k], [1, 1]] : [[0, 0], [.25, .25 + .035 * k], [.5, .5], [.75, .75 + .035 * k], [1, 1]];
+    const P = s === 6 ? [[0, 0], [1 / 3, 1 / 3 + .095 * k], [2 / 3, 2 / 3 + (sway < .6 ? -.04 : .055) * k], [1, 1]] : this.style.gallop ? [[0, 0], [.25, .25 + .04 * k], [.5, .5 + .04 * k], [.75, .75 - .06 * k], [1, 1]] : [[0, 0], [.25, .25 + .035 * k], [.5, .5], [.75, .75 + .035 * k], [1, 1]];
     for (let i = 1; i < P.length; i++) if (x <= P[i][0] + 1e-9) { const [a, b] = P[i - 1], [c, d] = P[i]; return b + (x - a) / (c - a) * (d - b); }
     return x;
   }
@@ -81,7 +84,7 @@ export class Arranger {
       const tk = style.tk?.[l] && this.io.take?.(style.tk[l]); if (tk) { this.take(tk, l, bar * (n / s) + Math.floor(step / s), step % s, s, t0, spb, thin * this.arc(step, n, s)); continue; }
       // chaabi and its family lift the stroke after the beat; elsewhere the beat itself carries more
       const lift = style.cat === 'm6' && style.sway > 0, shape = step === 0 ? 1 : lift ? (onBeat ? .8 : step % s === 2 ? 1.08 : .92) : onBeat ? .93 : .84;
-      for (const e of this.phrase(l, C, lively)[bar % 8]) if (e.step === step) this.hit(l, e.c, t + e.dt, thin * this.arc(step, n, s) * shape * e.g, spb);
+      for (const e of this.phrase(l, C, lively)[bar % 8]) if (e.step === step) this.hit(l, e.c, t + e.dt + (e.h & 1 ? .5 * spb / s : 0), thin * this.arc(step, n, s) * (e.rest ? 1 : shape) * e.g, spb, e.rest);
     }
     if (!inFill && !sp && !silent) this.colour(C, step, t0, spb);
     if (inFill) for (const f of this.fill.ev) if (f.pos >= step / s - 1e-6 && f.pos < (step + 1) / s - 1e-6) this.hit(f.l, f.c, f.native ? t0 + (this.warp(f.pos % 1, s, style.sway) - step % s / s) * spb : t0 + (f.pos - step / s) * spb, f.g * (.9 + this.rnd() * .2), spb);
@@ -92,36 +95,40 @@ export class Arranger {
   take(tk, l, beat, sub, s, t0, spb, g) {
     const N = tk.beats, a = sub / s, b = (sub + 1) / s;
     for (let i = 0; i < (l === 'qrq' ? 2 : 1); i++) {                                                 // two groups of qraqeb: the other side plays another passage
-      const T = tk.takes[(Math.floor(beat / N) + i) % tk.takes.length], p = beat % N; for (const ev of T) { let x = ev[0] - p; if (x < -.5) x += N; else if (x > N - .5) x -= N; x += .04; if (x >= a && x < b) this.io.slice(ev, Math.max(t0, t0 + (x - .04 - a) * spb), g * this.style.gain * (i ? .8 : 1), l, i); }
+      const T = tk.takes[(Math.floor(beat / N) + i) % tk.takes.length], p = beat % N; for (const ev of T) { let x = ev[0] - p; if (x < -.5) x += N; else if (x > N - .5) x -= N; x += .04; if (x >= a && x < b) this.io.slice(ev, Math.max(t0, t0 + (x - .04 - a) * spb), g * this.style.gain * (i ? .8 : 1), l, i, tk.bpm ? Math.max(.88, Math.min(1.14, this.bpm / tk.bpm)) : 0); }
     }
   }
-  /** How a drummer thinks: a figure with its own small habits, kept and repeated; the second bar varies it a little, the fourth answers,
-      the eighth turns around. After sixteen bars a new figure. (Seen in the recorded performances: pairs of bars, kept two to four times.) */
+  /** How a drummer thinks: a figure with its own habits, kept and repeated; the second bar varies it a little, the fourth answers, the eighth
+      turns around. Each iqa' has three such figures, eight bars each. Round the strokes of the iqa' the hands keep rolling softly (HANDS). */
   phrase(l, C, lively) {
-    const M = this.mem ??= {}, id = this.style.id + this.v, turn = Math.floor(this.bar / 16); if (M[l]?.id === id && M[l].turn === turn) return M[l].bars;
-    const { n, s } = this.style.m, W = PLAYERS[l] || {}, R = this.rnd, B = C.layers[l], fast = 60 / this.bpm / s < .085, ok = x => (s === 6 || fast ? x % 2 === 0 : true), big = c => c === c.toUpperCase();
-    const habit = Array.from({ length: n }, () => [.92 + R() * .16, (R() + R() - 1) * (W.loose || 3) * .8 / 1000]), touch = Array.from({ length: n }, (_, x) => W.touch && ok(x) && R() < W.touch * lively * (x % s ? 1 : .5) ? .55 + R() * .4 : 0);
-    const make = (b, alter) => {
-      const E = B[b % B.length].map(([step, c]) => ({ step, c, g: habit[step][0], dt: habit[step][1] })), at = x => E.find(e => e.step === x);
-      for (let x = 0; x < n; x++) if (touch[x] && !at(x)) E.push({ step: x, c: W.soft, g: touch[x], dt: habit[x][1] });
-      if (W.touch) for (let k = 0; k < alter; k++) {
-        const x = Math.floor(R() * n), e = at(x), q = R(); if (!ok(x) && !e) continue;
-        if (!e) E.push({ step: x, c: W.soft, g: .7 + R() * .4, dt: 0 });                              // one more light stroke
-        else if (!big(e.c)) { if (q < .45) e.c = AS[l]?.T || 'T', e.g *= .55; else E.splice(E.indexOf(e), 1); }   // a light stroke comes forward, or stays away
-        else if (e.c === 'T' && q < .5) { const y = (x + (s === 6 || fast ? 2 : 1)) % n; if (y && !at(y)) E.push({ step: y, c: 'T', g: .6, dt: 0 }); }           // a tak answered by a second one
+    const M = this.mem ??= {}, spb = 60 / this.bpm, { n, s } = this.style.m, third = s === 6, quick = spb / s < (third ? .1 : .092), turn = Math.floor(this.bar / 8) % 3, id = this.style.id + this.v + turn + (quick ? 'q' : ''); if (M[l]?.id === id) return M[l].bars;
+    const W = PLAYERS[l] || {}, H = HANDS[l], B = C.layers[l], own = fate(id + l), big = c => c === c.toUpperCase(), lv = db => 10 ** (db / 20), soft = c => STROKES[l][c]?.[1] || .2, fill = Math.min(1.1, .35 + .65 * lively);
+    const habit = Array.from({ length: n }, () => [.94 + own() * .12, (own() + own() - 1) * (W.loose || 3) * .8 / 1000]), rest = Array.from({ length: 2 * n }, () => [own(), own() * 5 - 2.5]);
+    // what a place in the bar is worth: 'e' an eighth, 'x' between eighths, 'y' between those again
+    const kind = h => third ? (h % 2 ? null : h % 4 ? 'x' : 'e') : h % 2 ? 'y' : h % 4 ? 'x' : 'e';
+    const make = (b, alter, R) => {
+      const main = B[b % B.length].map(([step, c]) => ({ step, h: 2 * step, c, g: habit[step][0], dt: habit[step][1] }));
+      for (let k = 0; k < alter; k++) { const e = main[Math.floor(R() * main.length)], q = R(); if (!e) break; if (!big(e.c)) { if (STROKES[l].T && q < .5) e.c = 'T', e.g *= .5; else e.g *= .6; } else if (e.c === 'T' && l === 'drb' && q < .6) e.c = 'S'; else e.g *= .86 + R() * .2; }
+      if (!H) return main; const E = [...main], has = new Set(main.map(e => e.h));
+      for (let h = 0; h < 2 * n; h++) {
+        const k = kind(h); if (!k || has.has(h) || (quick && (k === 'y' || (third && k === 'x')))) continue;
+        let back = 0; if (H.after) for (let j = 1; j <= H.after.length; j++) { const e = main.find(q => q.h === h - j * (third || quick ? 2 : 1)); if (e) { if (e.c === 'D') back = j; break; } }
+        const [often, loud] = H[k], [luck, shade] = rest[h]; if (!often && !back) continue;
+        const roll = back && luck < .85 * fill, c = roll && STROKES[l].d ? 'd' : W.soft; if (!roll && luck > often * fill) continue;
+        E.push({ step: h >> 1, h, c, g: lv((roll ? H.after[back - 1] : loud) + shade + (R() - .5) * 2) / soft(c), dt: habit[h >> 1][1], rest: true });
       }
       return E;
     };
-    const k = 1 + Math.round(lively), bars = [0, k, 0, 2 * k, 0, k, 0, 2 * k].map((a, b) => make(b, a)); M[l] = { id, turn, bars }; return bars;
+    const k = 1 + Math.round(lively), bars = [0, k, 0, 2 * k, 0, k, 0, 2 * k].map((a, b) => make(b, a, fate(id + l + (a ? b : 0)))); M[l] = { id, bars }; return bars;
   }
   /** the bar has a shape, and so has the phrase of four bars: it leans forward, then settles */
   arc(step, n, s) { const q = this.count % 4; return (1 + [0, -.05, .02, .07][q] * (.6 + .4 * step / n)) * (1 - .05 * ((step / s) % 2 >= 1)); }
   /** one stroke of a layer, by everyone who plays that instrument. Each keeps their own time: it wanders slowly instead of jumping about */
-  hit(l, c, t, g, spb = .5) {
-    const W = PLAYERS[l] || { n: 1, lean: 0, loose: 3 }, big = c === c.toUpperCase(), R = this.rnd, gain = g * this.style.gain; if (!big && R() < .03) return;
+  hit(l, c, t, g, spb = .5, rest = false) {
+    const W = PLAYERS[l] || { n: 1, lean: 0, loose: 3 }, big = c === c.toUpperCase(), R = this.rnd, gain = g * this.style.gain; 
     for (let i = 0; i < W.n; i++) {
-      if (i && !big && R() < .35) continue; const k = l + i, D = this.drift[k] ??= { x: 0, tone: 1 + (W.tone || 0) * (i ? (i % 2 ? 1 : -1) * (.6 + .4 * R()) : 0) };
-      D.x = D.x * .86 + (R() + R() + R() - 1.5) * W.loose * .72; const late = (W.lean + D.x + i * 1.5 + (big ? 0 : 1.5)) / 1000, v = gain * (big ? .92 + R() * .14 : .76 + R() * .42) / (W.n > 1 ? 1 + .35 * (W.n - 1) : 1) * (i ? .85 : 1);
+      if (i && (rest || (!big && R() < .35))) continue; const k = l + i, D = this.drift[k] ??= { x: 0, tone: 1 + (W.tone || 0) * (i ? (i % 2 ? 1 : -1) * (.6 + .4 * R()) : 0) };
+      D.x = D.x * .86 + (R() + R() + R() - 1.5) * W.loose * .72; const late = (W.lean + D.x + i * 1.5 + (big ? 0 : 1.5)) / 1000, v = gain * (big ? .94 + R() * .12 : .85 + R() * .3) / (W.n > 1 ? 1 + .35 * (W.n - 1) : 1) * (i ? .85 : 1);
       this.io.perc(l, c, Math.max(t + late, 0), v, i, D.tone);
       if (big && i === 0 && (c === 'T' || c === 'S') && l !== 'tar' && R() < .07) this.io.perc(l, l === 'drb' ? 'k' : 't', t + late - .024 - R() * .012, v * .55, i, D.tone);       // a grace stroke just before
     }
@@ -226,7 +233,7 @@ export function bandIO(E, ui = {}) {
   const lines = [], seats = {}, side = inst => seats[inst] ||= (() => { const n = E.ctx.createStereoPanner(); n.pan.value = { oud: .3, banjo: .38, qanun: -.34 }[inst] || .2; n.connect(E.bus.comp); return n; })();
   return {
     // a recorded performance, once it is loaded; until then the written pattern plays
-    take: id => { if (!E.takes?.[id]) return null; if (!E.buf.takes) { E.load('takes').catch(() => {}); return null; } return E.takes[id]; }, slice: (ev, t, g, l, seat) => E.slice(ev, t, g * (E.takeLv?.[l] ?? 1), l, seat),
+    take: id => { if (!E.takes?.[id]) return null; if (!E.buf.takes) { E.load('takes').catch(() => {}); return null; } return E.takes[id]; }, slice: (ev, t, g, l, seat, whole) => E.slice(ev, t, g * (whole ? E.takeLv.whole : E.takeLv?.[l] ?? 1), l, seat, whole),
     beat: ui.beat || (() => {}), change: ui.change || (() => {}), tempo: (bpm, ternary) => E.tempo(bpm, ternary),
     perc(l, c, t, g, seat = 0, tone = 1) { const S = STROKES[l][c]; if (S) E.perc(S[0], t, S[1] * g, l, seat, tone); },
     note(role, inst, p, t, dur, g, from = null) { E.voice(inst, p, t, { g: g * .5 * ({ bass: .62, guembri: .75 }[inst] || 1), out: role === 'comp' ? side(inst) : E.bus[role], dur, vib: .6, from, glide: .06 }); },

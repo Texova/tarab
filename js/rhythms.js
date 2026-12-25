@@ -20,11 +20,25 @@ const add = (cat, id, ar, en, m, bpm, o) => S.push({ cat, id, ar, en, m, bpm, sw
 
 /* ================= Moroccan 6/8 and 12/8 ================= */
 // The backbone (documented as "the ternary rhythm of Morocco"): no dum ever falls on a beat, the claps do.
-add('m6', 'chaabi', 'شعبي كازاوي', 'Chaabi Casablanca', T128, 156, { sway: 0.35, bass: 'ebass', comp: 'banjo',
-  drb: ['T.T.D..T..D.', 'TkTkDkkTkkDk', 'TkTkDkkTkSDk', 'T.k.T.kkD.k.k.T.k.kkD.k.'], ben: ['..T.D..T..D.', '..T.D..T..D.', 'T.T.D..T.TD.'], taa: ['', '.tt.tt.tt.tt', 'TttTttTttTtt'], clp: ['', '', c4], riq: ['', '', '', 'TjjTjjTjjTjj'],
-  bs: ['1...1..5..1.', '..1.1..5..1.', '..181..5..1.', '..181..5.v1.1.1.1..5.v81'], cp: ['', 'c.c..c.c..c.', 'c.cc.cc.cc.c'], st: ['', '', 'c.....c.....', 'c..c..c..c..'] });
-add('m6', 'chaabi_rapid', 'شعبي سريع (الركزة)', 'Chaabi Rapid (Rekza)', T68, 176, { sway: 0.3, bass: 'ebass', comp: 'banjo',
-  drb: ['T.T.D.', 'TkTkDk', 'TkTkDkTkTSDk', 'TkTkDkSkTkDk'], ben: ['..T.D.', 'T.T.D.'], taa: ['.tt.tt', 'TttTtt'], clp: ['', 'C..C..'], tbl: ['', '', '....D.', 'T...D.'], bs: ['1...1.', '1...1.5...v.', '1.1.1.5.5.v.'], cp: ['', 'c.cc.c'], st: ['', '', 'c..c..'] });
+// measured in a Casablanca rhythm: the beat itself is only bright (claps, jingles); the tak and the dum answer each other on the second eighth,
+// a full dum opens the third beat with a small one behind it, and the last beat ends in a double
+add('m6', 'chaabi', 'شعبي كازاوي', 'Chaabi Casablanca', T128, 148, { sway: 0.42, bass: 'ebass', comp: 'banjo',
+  drb: ['k.T.k.k.D.k.DdK.T.k.D.T.', 'k.T.K.k.D.K.DdK.T.k.D.Td', 'KktkTkKkDkKkDdKkTkKkDkTdKkTkKkKkDkTkDdKkTkKkDkTd', 'KkTkSkKkDkTkDdKkSkKkDkTdKkTkTkKkDkSkTkTkDkKkDkSd'], ben: ['T.T.D..T..D.', 'T.T.D..T..D.', 'T.TtD.tT.TD.'], taa: ['T..T..T..T..', 'T.tT.tT.tT.t', 'TttTttTttTtt'], riq: ['', 'J..J..J..J..', 'JjjJjjJjjJjj'], clp: ['', '', c4],
+  bs: ['1...1..5..1.', '1.1.1..5..1.', '1.181..5..1.', '1.181..5.v1.1.1.1..5.v81'], cp: ['', 'c.c..c.c..c.', 'c.cc.cc.cc.c'], st: ['', '', 'c.....c.....', 'c..c..c..c..'] });
+// measured in a "swaken" rhythm box pattern: tak, dum, tak, double dum, each on the second eighth
+add('m6', 'chaabi_swaken', 'شعبي سواكن', 'Chaabi Swaken', T128, 138, { sway: 0.4, bass: 'ebass', comp: 'banjo',
+  drb: ['k.T.d.k.D.k.k.T.d.k.D.D.', 'k.T.dkk.D.K.k.T.dkk.D.Dd', 'KkTkdkKkDkKkKkTkdkKkDkDd', 'KkTkDkKkDkTkKkSkdkTkDkDd'], ben: ['.T..D..T..DD', 'TT..D.TT..DD'], taa: ['T..T..T..T..', 'T.tT.tT.tT.t', 'TttTttTttTtt'], riq: ['', '', 'J.jJ.jJ.jJ.j'], clp: ['', '', c4], tbl: ['', '....D.....D.'],
+  bs: ['1...1..5..1.', '1...1..5..11', '1.1.1..5.v11'], cp: ['', 'c.c..c.c..c.', 'c.cc.cc.cc.c'], st: ['', '', '', 'c..c..c..c..'] });
+// measured in a chelha rhythm: even eighths, dums in pairs after beats two and four
+add('m6', 'chelha', 'شلحة (سوس)', 'Chelha (Souss)', T128, 110, { sway: 0.05, comp: 'banjo',
+  drb: ['T.K.t.T.D.k.T.d.T.T.D.k.', 'T.Kdk.T.Ddk.T.d.T.T.Ddk.', 'TkKdkkTkDdkkTkdkTkTkDdkk', 'TkKdTkTkDdTkTkDdTkTkDdTT'], ben: ['T..TD.T..TD.', 'T.tTD.T.TTD.', 'TttTDtTtTTDt'], taa: ['T..T..T..T..', 'T.tT.tT.tT.t'], clp: ['', 'C..C..C..C..', 'C..C.cC..C.c'], sag: ['', '', 'O..O..O..O..'], tbl: ['', '', '....D.....D.'],
+  bs: ['1...1..5..1.', '1..11..5.51.'], cp: ['1.5.8..5..1.', '1.558.8583.1'], drone: 1 });
+// a whole group of Amazigh musicians, recorded in the desert south; the drums you hear are theirs
+add('m6', 'berber', 'أمازيغ الصحراء (عزف حي)', 'Amazigh desert group (live)', T128, 143, { tk: { drb: 'berber' }, sway: 0.7, bass: 'guembri', comp: '',
+  drb: ['T.KT.KT.KT.K', 'TkKTkKTkKTkK'], clp: ['', '', c4], ben: ['', '', '', 'T...D..T..D.'], bs: ['1.....1...1.', '1...1..5..1.', '1.1.1..5.v1.'], drone: 1 });
+// the darbuka part follows the published chaabi 6/8 (K - t k t - K - D - t -) over the bendir's T - T - D
+add('m6', 'chaabi_rapid', 'شعبي سريع (الركزة)', 'Chaabi Rapid (Rekza)', T68, 172, { sway: 0.35, bass: 'ebass', comp: 'banjo',
+  drb: ['K.tkt.K.D.t.', 'KkTktkKkDkTk', 'KkTkTkKkDkTdKkTkDkKkDkTT', 'TkTkSkTkDkTdTkTkDkSkDkTd'], ben: ['..T.D.', 'T.T.D.'], taa: ['T..T..', 'TttTtt'], clp: ['', 'C..C..'], tbl: ['', '', '....D.', 'T...D.'], bs: ['1...1.', '1...1.5...v.', '1.1.1.5.5.v.'], cp: ['', 'c.cc.c'], st: ['', '', 'c..c..'] });
 add('m6', 'marsaoui', 'العيطة المرساوية', 'Aita Marsaouia', T128, 136, { sway: 0.4, comp: 'oud',
   ben: ['..T.D..T..D.', 'T.T.D..T..D.', 'T.T.D.tT.tD.'], taa: ['T..T..T..T..', 'T.tT.tT.tT.t', 'TttTttTttTtt'], drb: ['', '..T.D..T..D.', 'TkTkDkkTkkDk', 'T.k.T.k.D.k.k.T.k.k.D.kk'], clp: ['', '', c4o, c4], bs: ['1...1..5..1.', '1...1..5..1.', '1...13.5.v1.'], cp: ['', '1.5.8..5..1.', '1.5.8.8583.1'] });
 add('m6', 'hasbaoui', 'العيطة الحصباوية', 'Aita Hasbaouia', T128, 114, { sway: 0.5, comp: 'oud',
@@ -49,8 +63,9 @@ add('m6', 'ahidous', 'أحيدوس', 'Ahidous (Middle Atlas)', T128, 126, { sway
   ben: ['t.D.t.t.D.t.', 'tDT.t.tDT.t.', 'tDTtT.tDTtT.'], tbl: ['', '....D.....D.', 'D...D.D...D.'], taa: ['', '', 'T..T..T..T..'], clp: ['', c4], bs: ['1.....1.....', '1...1.1...1.', '1...1.5...1.'], drone: 1 });
 add('m6', 'houara', 'هوارة', 'Houara (Houariyat)', T128, 144, { sway: 0.45, comp: '',
   taa: ['T.TT.TT.TT.T', 'TtTTtTTtTTtT', 'TTTTtTTTTTtT'], ben: ['..T.D..T..D.', 'T.T.D..T..D.', 'T.TTD.TT.TD.'], qrq: ['', 'A..A..A..A..', 'AbbAbbAbbAbb'], clp: ['', 'C..C..C..C..', 'C.cC.cC.cC.c'], drb: ['', '', '', 'TkTkDkkTkkDk'], bs: ['1...1.....1.', '1...1..5..1.'], drone: 1 });
-add('m6', 'dakka68', 'الدقة المراكشية (السريع)', 'Dakka Marrakchia, fast', T128, 158, { sway: 0.35, comp: '',
-  taa: ['T..T..T..T..', 'TttTttTttTtt', 'TTtTTtTTtTTT'], ben: ['....D.....D.', 'T...D..T..D.'], qrq: ['A..A..A..A..', 'A.bA.bA.bA.b'], clp: [c4, 'C..C.CC..C.C', 'C.CC.CC.CC.C'], drb: ['', '', 'T.T.D..T..D.'], bs: ['1...........', '1.....5...1.'], drone: 1 });
+// measured in a Marrakchia recording: bright hands on every beat, the deep drum on the second eighth of beats one and three
+add('m6', 'dakka68', 'الدقة المراكشية (السريع)', 'Dakka Marrakchia, fast', T128, 143, { sway: 0.5, comp: '',
+  taa: ['T.TT..T.tT.T', 'TtTTttTttTtT', 'TTTTtTTtTTTT'], ben: ['.D..d..D....', '.D..dd.D..t.', 'TD.TdtTD.Tt.'], qrq: ['A..A..A..A..', 'A.bA.bA.bA.b'], clp: [c4, 'C..C.CC..C.C', 'C.CC.CC.CC.C'], drb: ['', '', 'k.D.T.k.d.K.k.D.t.k.K.T.'], tbl: ['', '', '.D.....D....'], bs: ['1...........', '11.....5....'], drone: 1 });
 add('m6', 'aissaoui_hadra', 'حضرة', 'Hadra', T68, 112, { sway: .2, comp: '', ben: ['D.TD.T', 'D.TDtT', 'DtTDtT'], tar: ['', 'T.tT.t'], clp: ['', '', 'C..C..'], tbl: ['', '', '', 'D..D..'], bs: ['1.....', '1..1..', '1..5..'], drone: 1 });
 add('m6', 'quddam', 'ميزان القدام', 'Mizan Quddam (Ala)', T68, 112, { comp: 'oud',
   tar: ['T.tT.t', 'TttT.t', 'TttTtt'], drb: ['D.TT..', 'D.TTk.', 'DkTTkk'], riq: ['', '', 'D.jT.j'], bs: ['1..5..', '1..5.v', '1.35.1'], cp: ['1.5.5.', '1.5.58', '135853'], st: ['', '', 'c..c..'] });
@@ -59,9 +74,9 @@ add('m6', 'malhoun68', 'ملحون ٦/٨', 'Malhoun 6/8', T128, 132, { sway: .3,
 add('m6', 'andalus', 'أندلسي (الآلة) ١٢/٨', 'Andalusi 12/8', T128, 108, { comp: 'oud',
   drb: ['..TTD.TT.TD.', 'T.T.D.tkT.T.tkT.D.tkt.k.'], tar: ['T..T..T..T..', 'T.tT.tT.tT.t', 'TttTttTttTtt'], bs: ['1.....5.....', '1...1.5...1.'], cp: ['1.5.8.5.8.5.', '1.558.5.853.'], st: ['', '', '', 'c.....c.....'] });
 add('m6', 'raicha', 'راي مغربي ٦/٨', 'Oujda Raï 6/8', T68, 130, { sway: .3, bass: 'ebass', comp: 'banjo', drb: ['D.TT.T', 'DkTTkT', 'DkTTkTDkTTTT'], tbl: ['D.....', 'D...D.'], clp: ['', '...C..', '...C.c'], qrq: ['', '', 'b.bb.b'], bs: ['1.11.5', '1.1185', '1.11.51.1v.7'], cp: ['', '..c..c', 'c.cc.c'], st: ['', '', '', 'c..c..'] });
-// measured in a Berkane recording: dum 1 . tak 2 dum | . dum tak dum, eight even steps at about 98
-add('m6', 'reggada', 'ركادة', 'Reggada (Berkane)', B24, 98, { sway: .3, comp: '',
-  ben: ['D.TD.DT.', 'D.TDtDTD', 'DtTDtDTD'], tbl: ['D..D.D..', 'D..D.D.D', 'D.TD.DTD'], clp: ['', '', '..C...C.'], drb: ['', 'D.TD.DTD', 'DkTDkDTD'], bs: ['1..1.1..', '1..1.5.1', '1..1.518'], drone: 1 });
+// measured in Berkane recordings: dum . tak dum | . dum tak dum, over hands on the beat; the sixteenths lean back a little (55 : 45)
+add('m6', 'reggada', 'ركادة', 'Reggada (Berkane)', B24, 100, { sway: .8, comp: '',
+  ben: ['D.TD.DT.', 'D.TDtDTD', 'DtTDtDTD'], tbl: ['D..D.D..', 'D..D.D.D', 'D.TD.DTD'], taa: ['T...T...', 'T.t.T.t.', 'TtttTttt'], clp: ['', 'c...c...', 'C...C...'], drb: ['', 'D.TD.DTD', 'DkTDkDTD'], bs: ['1..1.1..', '1..1.5.1', '1..1.518'], drone: 1 });
 add('m6', 'allaoui', 'علاوي', 'Allaoui (Oriental)', M(12, 6, '6/8'), 116, { sway: 0, comp: '', ben: ['D..DT..DT...', 'D.tDT.tDT.t.'], tbl: ['D..D....D...', 'D..DT..DT...'], drb: ['', 'D.kDT.kDT.kk'], clp: ['', '', 'C.....C.....'], bs: ['1..1...51...'], drone: 1 });
 add('m6', 'abidat', 'عبيدات الرمى', 'Abidat Rma', T128, 141, { sway: 0.45, comp: '',
   ben: ['..T.D..T..D.', 'T.TTD..T.TD.'], taa: ['TttTttTttTtt', 'TtTTtTTtTTtT'], clp: ['', c4], tbl: ['', '', '....D.....D.'], qrq: ['', '', '', 'A..A..A..A..'], bs: ['1...1.....1.', '1...1..5..1.'], drone: 1 });
@@ -85,7 +100,8 @@ add('m4', 'dakka', 'الدقة المراكشية', 'Dakka Marrakchia', B44, 100
   taa: ['T...T.T.', 'T.ttT.T.', 'TtttTtTt'], ben: ['D.......', 'D...D...'], clp: ['C...C.C.', 'C...C.C.'], qrq: ['', 'A.bbA.bb'], tbl: ['', '', 'D...D.D.'], bs: ['1.......', '1...1.5.'], drone: 1 });
 add('m4', 'ahwash', 'أحواش', 'Ahwash (Souss, High Atlas)', B44, 108, { comp: '', ben: ['D.DD', 'D.t.D.D.', 'D.tTD.Dt', 'DttTDtDT'], tbl: ['', 'D.....D.', 'D..TD.D.'], clp: ['', 'C.C.C.C.'], bs: ['1.......', '1...1.1.'], drone: 1 });
 add('m4', 'rways', 'روايس', 'Rways (Souss)', B44, 116, { comp: 'banjo', drb: ['D..TD.T.', 'D.kTD.Tk'], ben: ['', 'D..TD.T.', 'D.tTDtTt'], sag: ['O...O...', 'O.c.O.c.'], clp: ['', '', '', 'C...C...'], bs: ['1..15.1.', '1..15.8.'], cp: ['1.81.581', '18185818'] });
-add('m4', 'haddari', 'حضاري (ملحون)', 'Haddari (Malhoun)', B44, 96, { comp: 'oud', taa: ['T.T.T.TT', 'TtTtTtTT'], drb: ['D.T.D.TT', 'D.TkD.TT', 'DkTkDkTT'], clp: ['', '', 'c...C...'], tar: ['', 'T.t.T.t.'], bs: ['1...5...', '1.1.5.v.'], cp: ['1.5.8.5.', '1.5.8583'] });
+// published form: T - - - T - D -, filled T k t k T k D k; the dum comes on the last beat
+add('m4', 'haddari', 'حضاري (ملحون)', 'Haddari (Malhoun)', B44, 104, { comp: 'oud', taa: ['T...T.T.', 'TtttTtTt'], drb: ['T.k.T.D.', 'TktkTkDk', 'TktkTkDkTkTkTkDT'], ben: ['', 'T...T.D.'], clp: ['', '', 'C...C...'], tar: ['', 'T.t.T.t.'], bs: ['1...5.1.', '1.1.5.1.', '1.1.5.v1'], cp: ['1.5.8.5.', '1.5.8583'] });
 add('m4', 'moroccan_asri', 'الأغنية المغربية العصرية', 'Moroccan Modern Song', B44, 100, { bass: 'ebass', comp: 'qanun',
   drb: ['D.T...T.D...T...', 'D.T.k.T.D.k.T.kk', 'DkT.kkT.D.k.TkTk'], riq: ['j.J.j.J.', 'jjTjjjTj'], doh: ['', '', 'D.......D.......'], bs: ['1.....1.5.......', '1.....1.5...v...', '1..1..1.5.3.v.7.'], cp: ['', '1.5.8.5.3.5.8.5.', '1.58.5835.38.531'], st: ['', '', '', 'c.....c.........'] });
 add('m4', 'maghribi_pop', 'مغربي بوب', 'Moroccan Pop', B44, 106, { bass: 'ebass', comp: 'banjo', drb: ['D..kT...D.D.T...', 'D.kkT.kkD.D.T.kk'], tbl: ['D.......D.D.....', 'D.......D.D.....'], clp: ['....C.......C...', '....C.......C..c'], qrq: ['', 'b.b.b.b.', 'bbAbbbAb'], bs: ['1..1..1.5...1...', '1..1..1.5.5.1.v.'], cp: ['', '..c...c...c...c.', 'c.cc..c.c.cc..c.'], st: ['', '', 'c.......c.......'] });
@@ -131,8 +147,10 @@ add('mw', 'karsilama', 'أقصاق ٩/٨ (كارسيلاما)', 'Karsilama', M(1
 add('mw', 'muhajjar', 'محجر', 'Muhajjar', M(28, 4, '14/8'), 100, { comp: 'qanun', drb: ['DDD.T.D.T.T.TT', 'DDDkTkDkTkTkTT'], riq: ['DDD.T.D.T.T.TT'], bs: ['1.1...5...1...'], cp: ['', '1.5.8.5.8.5.3.'] });
 add('mw', 'murabba', 'مربع', "Murabba'", M(26, 4, '13/8'), 104, { comp: 'qanun', drb: ['DTTD.T.T.TTD.', 'DTTDkTkTkTTDk'], riq: ['DTTD.T.T.TTD.'], bs: ['1..5...1...5.'], cp: ['', '1.58.5.8.5.3.'] });
 add('mw', 'mudawwar', 'مدور', 'Mudawwar', M(24, 4, '12/8'), 104, { comp: 'qanun', drb: ['T..D.T.DDD..', 'T.kDkTkDDDkk'], riq: ['T..D.T.DDD..'], bs: ['...1...111..'], cp: ['', '1.5.8.5.8.5.'] });
+// In recordings of these iqa'at a duholla and a frame drum double the bare iqa' under the tabla
+for (const s of S) if ((s.cat === 'sh' || s.cat === 'kh') && s.drb) { const bare = s.drb[0]; s.doh ||= ['', bare.replace(/T/g, (_, i) => i % 2 ? '.' : 'T')]; s.ben ||= ['', '', bare]; }
 // measured loudness differences between the iqa'at (dB), evened out so that a change never jumps
-const DB = {marsaoui:-2.5,chaabi:0.8,jebli:-3.3,filalia:-2.7,berouali:-4.3,zaari:-5.8,chaabi_rapid:-2.2,gnawa68:-0.3,issawa:-2.8,aissaoui_hadra:-0.1,hamadcha:-3.4,houara:-2.1,hassani:-5,abidat:-1.6,quddam:-2.3,allaoui:-5.6,raicha:-0.7,moroccan_slow:4.2,basit:2.2,qaim:5,chaabi_nass:0.6,gnawa44:3.7,dakka:2.5,btayhi:0.6,haddari:1.5,moroccan_asri:2.8,jilala:-2.2,rai44:2.1,maqsum:-2.6,baladi:-1,wahda:1,malfuf:-4.5,wahdanuss:-2.3,fallahi:-3.5,ayyub:-3.2,bambi:-2.1,tarab_slow:6,karachi:-2.4,rumba:2.3,waltz:2.9,khaliji_slow:2.4,chobi:2.1,jurjina:-2,nawakht:6,darij:4.2,yuruk:-2.8,aqsaqt:2.1,murabba:5.2,muhajjar:3.5,karsilama:-1.7,ahidous:-2.6,malhoun68:-2.3,reggada:-4.2,darj:0.8,maghribi_pop:1.1,ciftetelli:2.2,mudawwar:2.3,dabke:1.1,hasbaoui:-1.3,khaliji:-1.8,dakka68:-1.1};
+const DB = {chaabi_swaken:-0.6,chaabi:0.3,chelha:-1.3,berber:2.9,marsaoui:-2.7,chaabi_rapid:-1.9,hasbaoui:-1.6,jebli:-3.4,zaari:-5.9,berouali:-4.2,filalia:-3,gnawa68:-0.1,gnawa_trance:-0.2,issawa:-3.2,hamadcha:-3.6,ahidous:-2.6,houara:-2.1,dakka68:-0.8,aissaoui_hadra:-0.2,quddam:-2.1,malhoun68:-2.5,andalus:-0.6,raicha:-0.6,reggada:-5.2,allaoui:-5.5,abidat:-2.1,hassani:-4.7,moroccan_slow:4.7,basit:3.5,chaabi_nass:0.9,qaim:6.6,btayhi:1.2,darj:1.5,gnawa44:3.8,ahwash:0.5,dakka:3.5,rways:0.5,haddari:0.6,moroccan_asri:3.7,maghribi_pop:1.7,rai44:2.6,jilala:-2.2,maqsum:-2.3,baladi:-1.6,saidi:-0.5,malfuf:-4.8,fallahi:-4.8,ayyub:-4,wahda:1.7,wahdanuss:-2.3,masmudi:0.5,ciftetelli:1.9,bambi:-1.9,zaffa:-0.6,shaabi:-0.9,karachi:-3,rumba:2.3,tarab_slow:6.7,waltz:2.8,khaliji:-3.4,khaliji_slow:0.4,dabke:0.4,chobi:1.1,jurjina:-2.5,sudasi:-1.1,hacha:0.2,samai:0.5,darij:5.2,yuruk:-2.9,dawrhindi:0.3,nawakht:7.2,aqsaqt:3.1,karsilama:-1.9,muhajjar:4.4,murabba:6.1,mudawwar:2.9};
 for (const s of S) s.gain = 10 ** ((DB[s.id] || 0) / 20);
 export const STYLES = S;
 export const LAYERS = ['drb', 'doh', 'riq', 'ben', 'taa', 'tar', 'tbl', 'qrq', 'clp', 'sag'];
@@ -143,7 +161,7 @@ export const LAYER_NAMES = { drb: ['دربوكة', 'Darbuka'], doh: ['دهلة',
 export const STROKES = {
   drb: { D: ['dD', 1], d: ['dd', .42], T: ['dT', .74], t: ['dt', .24], K: ['dK', .52], k: ['dt', .17], S: ['dS', .8] },
   doh: { D: ['oD', 1], d: ['oD', .45], T: ['oT', .55], t: ['oT', .2] },
-  riq: { D: ['rD', .85], T: ['rT', .72], t: ['rt', .3], j: ['rt', .19], J: ['rT', .42], S: ['rS', .7] },
+  riq: { D: ['rD', .85], T: ['rT', .72], t: ['rt', .26], j: ['rj', .16], J: ['rS', .4], S: ['rS', .7] },
   ben: { D: ['bD', 1], d: ['bd', .5], T: ['bT', .7], t: ['bt', .2], S: ['bT', .95] },
   taa: { D: ['aD', .7], T: ['aT', .62], t: ['aT', .17] },
   tar: { T: ['jT', .6], t: ['jT', .2], R: ['jR', .6] },
@@ -153,11 +171,19 @@ export const STROKES = {
   sag: { O: ['sO', .42], C: ['sC', .42], c: ['sC', .24] },
 };
 // The people behind the instruments. lean: ms before (-) or behind (+) the beat, loose: how much their timing wanders (ms),
-// touch: chance of adding a light stroke of their own where the pattern is silent, tone: how far instruments of a group differ in size
+// tone: how far instruments of a group differ in size, soft: the light stroke of the resting fingers.
 export const PLAYERS = {
-  drb: { n: 1, lean: 0, loose: 3.2, touch: .5, soft: 'k' }, doh: { n: 1, lean: 3, loose: 3 }, riq: { n: 1, lean: -3, loose: 4, touch: .4, soft: 'j' },
-  ben: { n: 2, lean: 3, loose: 5, touch: .22, soft: 't', tone: .05 }, taa: { n: 3, lean: -1, loose: 6, touch: .28, soft: 't', tone: .06 }, tar: { n: 1, lean: 1, loose: 4, touch: .3, soft: 't' },
-  tbl: { n: 1, lean: 4, loose: 3.5, touch: .12, soft: 't' }, qrq: { n: 2, lean: -2, loose: 4.5, tone: .05 }, clp: { n: 4, lean: 5, loose: 9, tone: .07 }, sag: { n: 1, lean: 0, loose: 3 },
+  drb: { n: 1, lean: 0, loose: 3, soft: 'k' }, doh: { n: 1, lean: 3, loose: 3, soft: 'd' }, riq: { n: 1, lean: -2, loose: 3, soft: 'j' },
+  ben: { n: 2, lean: 3, loose: 4, soft: 't', tone: .05 }, taa: { n: 3, lean: -1, loose: 4.5, soft: 't', tone: .06 }, tar: { n: 1, lean: 1, loose: 3.5, soft: 't' },
+  tbl: { n: 1, lean: 4, loose: 3, soft: 't' }, qrq: { n: 2, lean: -2, loose: 4, tone: .05 }, clp: { n: 4, lean: 5, loose: 7, tone: .07 }, sag: { n: 1, lean: 0, loose: 3 },
+};
+// Between the strokes of the iqa' real hands never rest. Measured in some 200 bars of recorded tabla, duholla, frame drum and riq:
+// [how often the place is filled, how loud in dB next to a full stroke] for silent eighths, sixteenths and the places between those.
+// "after": the soft low strokes that roll out of a dum.
+export const HANDS = {
+  drb: { e: [.8, -9], x: [.85, -14], y: [.75, -21], after: [-14, -17, -19] }, doh: { e: [.5, -12], x: [.45, -14], y: [0, 0], after: [-12, -14] },
+  riq: { e: [.9, -17], x: [.85, -21], y: [.6, -24] }, ben: { e: [.6, -15], x: [.6, -18], y: [.3, -21], after: [-15, -19] },
+  taa: { e: [.45, -15], x: [.5, -19], y: [0, 0] }, tar: { e: [.6, -15], x: [.55, -19], y: [0, 0] },
 };
 /** pattern string -> array of bars, each a list of [step, char] */
 export function parse(str, m) {

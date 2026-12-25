@@ -8,11 +8,12 @@ export const LEVELS = [['lead', 2.3, .3], ['bass', 1.25, .04], ['pad', .72, .42]
 const LAYER_DB = { doh: -5, tbl: -3, clp: 2, sag: 5, tar: 2 };
 // where each percussion player sits on the stage (left -1 .. right 1); several numbers = several players
 export const SEATS = { drb: [-.1], doh: [.14], riq: [.42], ben: [-.4, .3], taa: [.5, -.55, .2], tar: [.36], tbl: [.04], qrq: [-.5, .52], clp: [-.7, .65, -.3, .28], sag: [.6] };
+const SOFT = { dt: ['bandpass', 1100, .45], dK: ['bandpass', 1300, .4], bt: ['bandpass', 900, .4], aT: ['lowpass', 5200, .5], tT: ['lowpass', 3000, .5], dd: ['lowpass', 1500, .5], bd: ['lowpass', 1200, .5] };
 const smooth = [[.12, .04], [.25, .16], [.4, .35], [.5, .5], [.6, .65], [.75, .84], [.88, .96], [1, 1]];   // how a finger travels: slow, fast, slow
 
 export class Engine {
   constructor(ctx, base = 'samples/') {
-    this.ctx = ctx; this.base = base; this.meta = null; this.buf = {}; this.loading = {}; this.voices = new Set(); this.rr = {}; this.lfo = {}; this.bend = 0; this.vibAmt = 1; this.maxVoices = 84; this.onload = () => {};
+    this.ctx = ctx; this.base = base; this.meta = null; this.buf = {}; this.loading = {}; this.voices = new Set(); this.rr = {}; this.lfo = {}; this.bend = 0; this.vibAmt = 1; this.maxVoices = 110; this.onload = () => {};
     const g = (v, to) => { const n = ctx.createGain(); n.gain.value = v; if (to) n.connect(to); return n; };
     const eq = (type, f, gain, q) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.gain.value = gain || 0; if (q) n.Q.value = q; return n; };
     this.mix = g(1);
@@ -83,7 +84,7 @@ export class Engine {
     else { const o = slid ? Math.min(.018, z.d * .1) : 0; s.start(t, z.s + o, z.d - o); }
     s.onended = () => { v.live = false; this.voices.delete(v); try { e.disconnect(); v.vg?.disconnect(); if (v.vg) this.lfo[v.lk].disconnect(v.vg); } catch { /* already gone */ } };
     this.voices.add(v); if (dur) this.stop(v, t + dur);
-    if (this.voices.size > this.maxVoices) { let old = null; for (const q of this.voices) if (q !== v && (!old || (q.end && !old.end) || (!!q.end === !!old.end && q.t < old.t))) old = q; if (old) this.stop(old, c.currentTime, .03); }
+    if (this.voices.size > this.maxVoices) { let old = null; for (const q of this.voices) if (q !== v && !q.cut && (!old || (q.end && !old.end) || (!!q.end === !!old.end && q.t < old.t))) old = q; if (old) { old.cut = true; this.stolen = (this.stolen || 0) + (old.end ? 0 : 1); this.stop(old, c.currentTime, .03); } }
     return v;
   }
   /** pitch moves from a to b the way a finger moves on a string */
@@ -97,6 +98,7 @@ export class Engine {
     const from = this.pitchOf(v, t), l = this.levelOf(v, t), port = glide > .02; if (port && Math.abs(p - from) < 13) { R.cancelScheduledValues(t); v.path = this.travel(R, v.rate, from, p, t, glide); v.p = p; }
     G.cancelScheduledValues(t); G.setValueAtTime(l, t); v.tau = port ? glide * .34 + .016 : .02; const h = v.end && v.end <= t ? .004 : port ? glide * .55 : .014; G.setTargetAtTime(0, t + h, v.tau); v.end = t + h; try { v.src.stop(t + glide * 3 + .2); } catch { /* ended */ }
   }
+  drop(v) { v.live = false; this.voices.delete(v); try { v.src.stop(); v.env.disconnect(); } catch { /* already gone */ } }
   stop(v, t, r = v.rel) {
     if (!v || !v.live || (v.end && v.end <= t)) return; t = Math.max(t, this.ctx.currentTime, v.t + .02); const G = v.env.gain;
     if (v.end) G.setTargetAtTime(0, t, .008);                                 // already fading: only hurry
@@ -115,15 +117,17 @@ export class Engine {
     const L = P[k], used = this.rr[k] ||= [], want = 20 * Math.log10(Math.max(g, .02)); let z = null, best = 1e9;
     for (const q of L) { if (used.includes(q)) continue; const c = Math.abs((q.v || 0) - want) * .35 + Math.random() * 3; if (c < best) { best = c; z = q; } }
     z ||= L[0]; used.push(z); while (used.length > Math.min(5, L.length - 1)) used.shift();
-    const c = this.ctx, s = c.createBufferSource(), e = c.createGain(), bus = this.layerBus(layer); s.buffer = buf; s.playbackRate.value = rate * (1 + (Math.random() - .5) * (L.length < 6 ? .035 : .012));
-    t = Math.max(t, c.currentTime); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g * db(LAYER_DB[layer] || 0), t + .0015); s.connect(e); e.connect(bus.seats[seat % bus.seats.length]); s.start(t, z.s, z.d); s.onended = () => e.disconnect();
+    const c = this.ctx, s = c.createBufferSource(), e = c.createGain(), bus = this.layerBus(layer); s.buffer = buf; s.playbackRate.value = rate * (1 + (Math.random() - .5) * (L.length < 4 ? .055 : L.length < 6 ? .035 : .012));
+    // measured: a light touch has 7 dB less treble than a full stroke, and a light tak no bass at all
+    let into = e; if (SOFT[k] && g < .3) { const f = into = c.createBiquadFilter(); f.type = SOFT[k][0]; f.frequency.value = SOFT[k][1] * (.8 + Math.random() * .5) * (.7 + 1.5 * g); f.Q.value = SOFT[k][2]; f.connect(e); }
+    t = Math.max(t, c.currentTime); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g * db(LAYER_DB[layer] || 0) * (into === e ? 1 : 1.35), t + .0015); s.connect(into); e.connect(bus.seats[seat % bus.seats.length]); s.start(t, z.s, z.d); s.onended = () => e.disconnect();
   }
   // loudness of the recorded passages next to the single strokes
-  takeLv = { qrq: .56, drb: 1.2 };
+  takeLv = { qrq: .56, drb: 1.2, whole: 1 };
   /** one stroke out of an unbroken recorded passage; it ends exactly where the player's next stroke begins */
-  slice(ev, t, g, layer, seat = 0) {
-    const buf = this.buf.takes; if (!buf) return; const c = this.ctx, s = c.createBufferSource(), e = c.createGain(), bus = this.layerBus(layer), d = Math.max(ev[2], .03), f = Math.min(.03, d * .4); s.buffer = buf; g *= ev[4] || 1; t = Math.max(t, c.currentTime);
-    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + .001); e.gain.setValueAtTime(g, t + d - f); e.gain.linearRampToValueAtTime(0, t + d); s.connect(e); e.connect(bus.seats[seat % bus.seats.length]); s.start(t, ev[1], d); s.onended = () => e.disconnect();
+  slice(ev, t, g, layer, seat = 0, whole = 0) {
+    const buf = this.buf.takes; if (!buf) return; const c = this.ctx, s = c.createBufferSource(), e = c.createGain(), bus = this.layerBus(layer), d = Math.max(ev[2], .03) / (whole || 1), f = whole ? .005 : Math.min(.03, d * .4); s.buffer = buf; if (whole) s.playbackRate.value = whole; g *= ev[4] || 1; t = Math.max(t, c.currentTime);
+    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + .001); e.gain.setValueAtTime(g, t + d - f); e.gain.linearRampToValueAtTime(0, t + d); s.connect(e); e.connect(bus.seats[seat % bus.seats.length]); s.start(t, ev[1]); s.stop(t + d + .002); s.onended = () => e.disconnect();
   }
 
   /* ---- the four sound slots under the fingers ---- */
@@ -144,20 +148,27 @@ export class Engine {
     this.slots.forEach((s, si) => { if (!s?.on) return; s.parts.forEach((q, qi) => {
       const d = INST[q.i], big = s.parts.length > 1, key = si * 100 + qi; let x = p + 12 * (s.oct + q.o);
       if (big) { while (x < d.lo - .6) x += 12; while (x > d.hi + .6) x -= 12; } else { while (x < d.lo - 12) x += 12; while (x > d.hi + 9) x -= 12; }
-      const old = prev?.voices.filter(v => v.key === key && v.live) || [], last = old.at(-1), step = last ? Math.abs(x - last.p) : 99, own = glide * (big ? .8 + Math.random() * .55 : 1), lag = q.d * (.7 + Math.random() * .6) * (prev ? .6 : 1);
+      const old = prev?.voices.filter(v => v.key === key && v.live && (v.t <= t + .03 || (this.drop(v), false))) || [], last = old.at(-1), step = last ? Math.abs(x - last.p) : 99, own = glide * (big ? .8 + Math.random() * .55 : 1), lag = q.d * (.7 + Math.random() * .6) * (prev ? .6 : 1);
       const from = last && step > .05 && step < 13 && (!d.pl || (d.sl && step < 2.6)) ? last.p : null; old.forEach(v => this.handOver(v, x, t + lag, from === null ? 0 : own));
       const v = this.voice(q.i, x, t + lag, { g: q.g * vel * .5 * (d.pl && from !== null ? .8 : 1), out: q.out, from, glide: d.pl ? Math.min(own, .06) : own, turn, det: q.det, desk: q.k || 0, vib: big ? .7 : 1, scoop: prev ? 0 : big ? .5 : 1 });
-      if (v) { v.lead = true; v.key = key; v.shift = x - p; note.voices.push(v); } if (d.pl && d.rash) note.pl.push({ q, x, key, shift: x - p, next: t + .16 });
+      if (v) { v.lead = true; v.key = key; v.shift = x - p; note.voices.push(v); } if (d.pl && d.rash) note.pl.push({ q, x, key, shift: x - p, t0: t + lag, n: 0, last: v, trem: big, next: t + lag + (big ? 1.15 / d.rash : .16) });
     }); });
     return note;
   }
-  noteOff(note, t = this.ctx.currentTime) { if (!note?.on) return; note.on = false; note.voices.forEach(v => this.stop(v, t)); }
+  noteOff(note, t = this.ctx.currentTime) { if (!note?.on) return; note.on = false; note.voices.forEach(v => v.t > t + .004 && v.live ? this.drop(v) : this.stop(v, t)); }
   repitch(note, p, glide) { note.p = p; note.voices.forEach(v => this.setPitch(v, p + v.shift, glide)); note.pl.forEach(a => a.x = p + a.shift); }
-  /** tremolo picking (rash) for plucked parts of held notes; called by the clock */
-  rash(notes, until) {
-    for (const n of notes) if (n.on) for (const a of n.pl) while (a.next < until) {
-      const d = INST[a.q.i], v = this.voice(a.q.i, a.x, a.next, { g: a.q.g * n.vel * (.26 + Math.random() * .1), out: a.q.out }); if (v) { v.lead = true; v.key = a.key; v.shift = a.shift; n.voices.push(v); }
-      a.next += (1 / d.rash) * (.93 + Math.random() * .14); if (n.voices.length > 40) n.voices = n.voices.filter(q => q.live);
+  /** tremolo picking (rash) for the plucked parts of held notes; called by the clock. In a group the oud, the qanun and the banjo always
+      play it, as they do in an orchestra; alone they do when asked (all). Down and up strokes differ, the hand hurries and slackens a little,
+      and every stroke damps the one before on the same string */
+  rash(notes, until, all) {
+    const now = this.ctx.currentTime;
+    for (const n of notes) if (n.on) for (const a of n.pl) {
+      if (!a.trem && !all) { a.next = Math.max(a.next, now + .03); continue; }
+      while (a.next < until) {
+        const d = INST[a.q.i], age = Math.min(1, (a.next - a.t0) / .5), down = a.n++ % 2 === 0, g = (a.trem ? .3 + .1 * age : .31) * (down ? 1.06 : .9) * (.92 + Math.random() * .16), t = Math.max(a.next, now);
+        const v = this.voice(a.q.i, a.x, t, { g: a.q.g * n.vel * g, out: a.q.out, det: a.q.det }); if (v) { if (a.last) this.stop(a.last, t + .002, .05); a.last = v; v.lead = true; v.key = a.key; v.shift = a.shift; n.voices.push(v); }
+        a.next = t + (1 / d.rash) * (1 + .05 * Math.sin((t - a.t0) * 2.3 + a.key)) * (.95 + Math.random() * .1); if (n.voices.length > 40) n.voices = n.voices.filter(q => q.live);
+      }
     }
   }
   set(bus, v, glide = .03) { (this.bus[bus] || this.layerBus(bus)).gain.setTargetAtTime(v, this.ctx.currentTime, glide); }
