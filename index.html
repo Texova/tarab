@@ -24,16 +24,16 @@
   <button id="fillb" class="t"><b lang="ar">فراغ</b><i>Fill</i></button>
   <button id="brk" class="t"><b lang="ar">قفلة</b><i>Break</i></button>
   <button id="end" class="t"><b lang="ar">نهاية</b><i>Ending</i></button>
-  <div id="tempo"><div id="knob" role="slider" tabindex="0" aria-label="Tempo" aria-valuemin="36" aria-valuemax="240"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path class="tr" pathLength="270" d="M-32.5 32.5A46 46 0 1 1 32.5 32.5"/><path class="fl" pathLength="270" d="M-32.5 32.5A46 46 0 1 1 32.5 32.5"/><g><circle r="35"/><path d="M0-31V-13"/></g></svg></div><button id="tap"><b id="bpm">100</b><i>tap tempo</i></button></div>
   <div id="lamps" aria-hidden="true"></div>
   <button id="rec" class="t"><b lang="ar">تسجيل</b><i>Record</i></button>
   <button id="mixb" class="t"><b lang="ar">ميكسر</b><i>Mixer, settings</i></button>
 </header>
 <main id="mid">
+  <section id="tempo"><h2><span lang="ar">السرعة</span> Tempo</h2>
+    <div id="dial"><div id="knob" role="slider" tabindex="0" aria-label="Tempo" aria-valuemin="36" aria-valuemax="240"><svg viewBox="-100 -100 200 200" aria-hidden="true"><path class="tr" pathLength="270" d="M-65.8 65.8A93 93 0 1 1 65.8 65.8"/><path class="fl" pathLength="270" d="M-65.8 65.8A93 93 0 1 1 65.8 65.8"/><g id="wheel"><circle class="rim" r="81"/><circle class="knurl" r="75.5" pathLength="144"/><circle class="dent" cy="-56" r="12"/></g><circle class="cap" r="38"/></svg><b id="bpm">100</b></div></div>
+    <div id="tbtn"><button id="tap"><b lang="ar">انقر</b><i>Tap tempo</i></button><button id="usual"><b lang="ar">المعتاد</b><i>Usual</i></button></div></section>
   <section id="sounds"><h2><span lang="ar">الأصوات</span> Sounds <input id="v-lead" class="vol" type="range" min="0" max="1.4" step=".02" aria-label="Volume of the sounds you play"></h2><div id="slots"></div></section>
   <section id="styles"><h2><span lang="ar">الإيقاعات</span> Iqa'at <input id="v-band" class="vol" type="range" min="0" max="1.4" step=".02" aria-label="Volume of the rhythm"></h2><nav id="cats"></nav><div id="slist" class="list"></div></section>
-  <section id="maqams"><h2><span lang="ar">المقامات</span> Maqam <em id="now"></em></h2><div id="tonics"></div><div id="mlist" class="list"></div>
-    <div id="bassrow"><div class="seg" id="rmode"></div><div id="degs"></div></div></section>
   <div id="sheet" hidden></div>
 </main>
 <div id="perf">
@@ -43,6 +43,7 @@
   <button id="rash" class="t"><b lang="ar">رش</b><i>Tremolo</i></button>
   <button id="hold" class="t"><b lang="ar">تثبيت</b><i>Hold</i></button>
   <button id="echob" class="t" aria-haspopup="dialog"><b lang="ar">صدى</b><i>Echo</i></button>
+  <button id="nat" class="t" hidden><b lang="ar">طبيعي</b><i>Clear ¼</i></button>
   <span class="gap"></span>
   <div class="step"><button id="od" aria-label="Octave down">◂</button><span id="oct"></span><button id="ou" aria-label="Octave up">▸</button></div>
   <div class="step"><button id="kz" aria-label="Fewer, wider keys">−</button><span>keys</span><button id="kZ" aria-label="More, narrower keys">+</button></div>

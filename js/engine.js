@@ -36,7 +36,27 @@ export class Engine {
     this.percBus = {};
     this.slots = [];
   }
-  async init() { const get = async f => (await fetch(this.base + f)).json(); [this.meta, this.takes] = await Promise.all([get('samples.json'), get('takes.json').catch(() => null)]); }
+  async init() { const get = async f => (await fetch(this.base + f)).json(); [this.meta, this.takes, this.groups] = await Promise.all([get('samples.json'), get('takes.json').catch(() => null), get('loops.json').catch(() => null)]); }
+  /** a take of a whole percussion group. A click at 10 ms tells where the sound begins, whatever silence the decoder of this device puts in front */
+  loadGroup(n) {
+    const G = this.grp ??= {}, L = this.grpBusy ??= {}; if (G[n]) { G[n].used = this.ctx.currentTime; return Promise.resolve(G[n]); }
+    return L[n] ||= (async () => {
+      const r = await fetch(`${this.base}loops/${n}.mp3`); if (!r.ok) throw new Error(n + ' ' + r.status); const data = await r.arrayBuffer(), b = await new Promise((ok, no) => { const p = this.ctx.decodeAudioData(data, ok, no); if (p && p.catch) p.catch(no); });
+      const x = b.getChannelData(0), m = Math.min(x.length, Math.floor(b.sampleRate * .095)); let k = 0; for (let i = 1; i < m; i++) if (Math.abs(x[i]) > Math.abs(x[k])) k = i;
+      const T = G[n] = { ...this.groups[n], n, b, at: Math.abs(x[k]) > .1 ? k / b.sampleRate - .01005 : 0, used: this.ctx.currentTime };
+      const all = Object.values(G).sort((p, q) => p.used - q.used); for (const o of all.slice(0, Math.max(0, all.length - 14))) if (o !== T) delete G[o.n];      // a tablet's memory is not endless
+      return T;
+    })().finally(() => { delete L[n]; });
+  }
+  /** one stroke of the group, up to where its next one begins. Slower than the take: the sound of the drum is drawn out; faster: it makes way */
+  groupStroke(T, ev, t, gap, rate, g) {
+    const c = this.ctx, live = this.grpLive ??= new Set(), F = .003, from = T.at + ev[1] / 1000, own = ev[2] / 1000 / rate, out = this.layerBus('grp'); if (t < c.currentTime) { if (t < c.currentTime - .05) return; t = c.currentTime; }
+    const part = (at, src, len, a, b, lv) => { const s = c.createBufferSource(), e = c.createGain(); s.buffer = T.b; s.playbackRate.value = rate; e.gain.value = 0; e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(lv, at + a); if (len > a) e.gain.setValueAtTime(lv, at + len); e.gain.linearRampToValueAtTime(0, at + Math.max(len, a) + b); s.connect(e); e.connect(out); s.start(at, Math.max(0, src)); s.stop(at + Math.max(len, a) + b + .002); const q = { s, e }; live.add(q); s.onended = () => { live.delete(q); e.disconnect(); }; };
+    if (gap <= own + .006) return part(t, from, Math.max(gap, .012), F, F, g);
+    // the last part of the sound once more, softly joined, until the next stroke
+    const x = Math.min(.012, own * .3), rest = Math.min(gap - own, own * .55, .16); part(t, from, own - x, F, x, g); part(t + own - x, from + (own - x - rest * .9) * rate, rest * .4, x, rest * .6 + .01, g * .85);
+  }
+  hush() { const t = this.ctx.currentTime; for (const q of this.grpLive || []) { q.e.gain.cancelScheduledValues(t); q.e.gain.setTargetAtTime(0, t, .012); try { q.s.stop(t + .08); } catch { /* ended */ } } }
   load(inst) {
     return this.loading[inst] ||= (async () => {
       const r = await fetch(this.base + inst + '.flac'); if (!r.ok) throw new Error(inst + ' ' + r.status);
@@ -45,7 +65,7 @@ export class Engine {
       this.onload(inst);
     })().catch(e => { delete this.loading[inst]; throw e; });
   }
-  layerBus(l) { return this.percBus[l] ||= (() => { const g = this.ctx.createGain(); g.connect(this.percIn); g.seats = (SEATS[l] || [0]).map(p => { const n = this.ctx.createStereoPanner(); n.pan.value = p; n.connect(g); return n; }); return g; })(); }
+  layerBus(l) { return this.percBus[l] ||= (() => { const g = this.ctx.createGain(); g.connect(l === 'grp' ? this.bus.perc : this.percIn); g.seats = (SEATS[l] || [0]).map(p => { const n = this.ctx.createStereoPanner(); n.pan.value = p; n.connect(g); return n; }); return g; })(); }
   /** vibrato of one player: its speed wanders a little, as a hand does */
   vib(key, rate) { return this.lfo[key] ||= (() => { const c = this.ctx, o = c.createOscillator(), w = c.createOscillator(), m = c.createGain(); o.frequency.value = rate * (.95 + Math.random() * .1); w.frequency.value = .11 + Math.random() * .13; m.gain.value = rate * .07; w.connect(m); m.connect(o.frequency); w.start(); o.start(); return o; })(); }
   /** 0 none, 1 usual, 3 very deep: louder, and with more repeats */
@@ -74,11 +94,11 @@ export class Engine {
     const a = joined ? (port ? glide * .7 + .035 : .055) : slid ? .012 : Math.max(d.a, soft), v = { inst, z, src: s, env: e, p, det, t, lv, a, joined, rel: d.r, end: 0, rate, path, live: true };
     if (d.vib && d.vib[1] && vib) {
       const m = v.vg = c.createGain(), dep = rate(p) * (ratio(d.vib[1] * vib * this.vibAmt * (.8 + Math.random() * .4) / 100) - 1), w = d.vib[2] * (joined ? .55 : 1); v.dep = dep; v.lk = inst + desk;
-      m.gain.setValueAtTime(0, t); m.gain.setValueAtTime(0, t + w); m.gain.linearRampToValueAtTime(dep * .75, t + w + .4); m.gain.linearRampToValueAtTime(dep * 1.25, t + w + 1.6);
+      m.gain.value = 0; m.gain.setValueAtTime(0, t); m.gain.setValueAtTime(0, t + w); m.gain.linearRampToValueAtTime(dep * .75, t + w + .4); m.gain.linearRampToValueAtTime(dep * 1.25, t + w + 1.6);
       this.vib(v.lk, d.vib[0]).connect(m); m.connect(R);
     }
     // the bow leans in: a sung note starts a little under its level and opens up
-    e.gain.setValueAtTime(0, t); if (d.pl) e.gain.linearRampToValueAtTime(lv, t + a); else { const k = joined ? .92 : .8; v.open = k; if (joined) e.gain.linearRampToValueAtTime(lv * k * .72, t + a * .36); e.gain.linearRampToValueAtTime(lv * k, t + a); e.gain.linearRampToValueAtTime(lv, t + a + .32); }
+    e.gain.value = 0; e.gain.setValueAtTime(0, t); if (d.pl) e.gain.linearRampToValueAtTime(lv, t + a); else { const k = joined ? .92 : .8; v.open = k; if (joined) e.gain.linearRampToValueAtTime(lv * k * .72, t + a * .36); e.gain.linearRampToValueAtTime(lv * k, t + a); e.gain.linearRampToValueAtTime(lv, t + a + .32); }
     s.connect(e); e.connect(out);
     if (z.l) { s.loop = true; s.loopStart = z.l[0]; s.loopEnd = z.l[1]; s.start(t, joined ? z.l[0] + Math.random() * (z.l[1] - z.l[0]) * .7 : z.s); }
     else { const o = slid ? Math.min(.018, z.d * .1) : 0; s.start(t, z.s + o, z.d - o); }
@@ -120,17 +140,20 @@ export class Engine {
     const c = this.ctx, s = c.createBufferSource(), e = c.createGain(), bus = this.layerBus(layer); s.buffer = buf; s.playbackRate.value = rate * (1 + (Math.random() - .5) * (L.length < 4 ? .055 : L.length < 6 ? .035 : .012));
     // measured: a light touch has 7 dB less treble than a full stroke, and a light tak no bass at all
     let into = e; if (SOFT[k] && g < .3) { const f = into = c.createBiquadFilter(); f.type = SOFT[k][0]; f.frequency.value = SOFT[k][1] * (.8 + Math.random() * .5) * (.7 + 1.5 * g); f.Q.value = SOFT[k][2]; f.connect(e); }
-    t = Math.max(t, c.currentTime); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g * db(LAYER_DB[layer] || 0) * (into === e ? 1 : 1.35), t + .0015); s.connect(into); e.connect(bus.seats[seat % bus.seats.length]); s.start(t, z.s, z.d); s.onended = () => e.disconnect();
+    t = Math.max(t, c.currentTime); e.gain.value = 0; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g * db(LAYER_DB[layer] || 0) * (into === e ? 1 : 1.35), t + .0015); s.connect(into); e.connect(bus.seats[seat % bus.seats.length]); s.start(t, z.s, z.d); s.onended = () => e.disconnect();
   }
+  grpLv = 1;
   // loudness of the recorded passages next to the single strokes
   takeLv = { qrq: .56, drb: 1.2, whole: 1 };
   /** one stroke out of an unbroken recorded passage; it ends exactly where the player's next stroke begins */
   slice(ev, t, g, layer, seat = 0, whole = 0) {
     const buf = this.buf.takes; if (!buf) return; const c = this.ctx, s = c.createBufferSource(), e = c.createGain(), bus = this.layerBus(layer), d = Math.max(ev[2], .03) / (whole || 1), f = whole ? .005 : Math.min(.03, d * .4); s.buffer = buf; if (whole) s.playbackRate.value = whole; g *= ev[4] || 1; t = Math.max(t, c.currentTime);
-    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + .001); e.gain.setValueAtTime(g, t + d - f); e.gain.linearRampToValueAtTime(0, t + d); s.connect(e); e.connect(bus.seats[seat % bus.seats.length]); s.start(t, ev[1]); s.stop(t + d + .002); s.onended = () => e.disconnect();
+    e.gain.value = 0; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + .001); e.gain.setValueAtTime(g, t + d - f); e.gain.linearRampToValueAtTime(0, t + d); s.connect(e); e.connect(bus.seats[seat % bus.seats.length]); s.start(t, ev[1]); s.stop(t + d + .002); s.onended = () => e.disconnect();
   }
 
   /* ---- the four sound slots under the fingers ---- */
+  /** a piano holds every key that is down; the other sounds sing one connected line */
+  get poly() { const on = this.slots.filter(s => s?.on); return on.length > 0 && on.every(s => s.id.startsWith('piano')); }
   setSlot(n, { id, vol = .8, oct = 0, on = true }) {
     const old = this.slots[n];
     if (old && old.id === id) { old.vol = vol; old.oct = oct; old.on = on; old.out.gain.setTargetAtTime(vol * vol * old.lv, this.ctx.currentTime, .02); return old; }

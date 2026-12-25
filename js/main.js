@@ -1,7 +1,7 @@
 import { Engine, LEVELS } from './engine.js';
 import { INST, COMBOS, GROUPS, patch } from './instruments.js';
-import { MAQAMAT, NOTES, Tuning, mod } from './maqam.js';
-import { STYLES, CATS, LAYER_NAMES, PERF, perform, own, disown } from './rhythms.js';
+import { NOTES, Tuning, mod } from './maqam.js';
+import { STYLES, CATS, LAYER_NAMES, PERF, GROUP, takesOf, perform, own, disown } from './rhythms.js';
 import { Arranger, bandIO, players } from './arranger.js';
 import { read } from './midi.js';
 import { Player } from './player.js';
@@ -14,36 +14,36 @@ const tap = (el, fn) => { el.addEventListener('pointerdown', e => { e.preventDef
 /* ---------- what is remembered ---------- */
 const SOUND4 = (a, b, c, d) => [a, b || 'strings', c || 'nay', d || 'altosax'].map((id, i) => ({ id, vol: i ? .7 : .85, oct: 0, on: i === 0 }));
 const FACTORY = [
-  { slots: SOUND4('orchestra', 'violin'), style: 'maqsum', v: 1, maqam: 'rast', tonic: 0 }, { slots: SOUND4('chaabi', 'kamanja', 'banjo', 'ghaita'), style: 'chaabi', v: 2, maqam: 'bayati', tonic: 2 },
-  { slots: SOUND4('kamanja', 'oud', 'chaabi'), style: 'marsaoui', v: 1, maqam: 'hijaz', tonic: 2 }, { slots: SOUND4('ala', 'oud', 'kamanja'), style: 'btayhi', v: 1, maqam: 'maya', tonic: 0 },
-  { slots: SOUND4('gnawaf', 'guembri', 'flute'), style: 'gnawa68', v: 2, maqam: 'gnawa', tonic: 2 }, { slots: SOUND4('ghaita', 'nay', 'orchestra'), style: 'reggada', v: 2, maqam: 'kurd', tonic: 2 },
-  { slots: SOUND4('strqanun', 'oud', 'nay'), style: 'khaliji', v: 2, maqam: 'sikah', tonic: 4 }, { slots: SOUND4('strnaysax', 'violin', 'qanun'), style: 'wahda', v: 1, maqam: 'nahawand', tonic: 0 }];
-const S = { slots: FACTORY[0].slots, style: 'maqsum', v: 1, maqam: 'rast', tonic: 0, pc: null, names: 'do', first: 60, whites: 15, cat: 'sh', legato: true, slur: 0, echo: 1, feel: 4, orn: false, rash: false, hold: false, one: false, keepTempo: false, autoFill: true, runs: true, rmode: 'auto', sway: 1, hall: .9, a4: 440, transpose: 0, mix: {}, ...store.get('state', {}) };
-if (S.feel !== 4) Object.assign(S, { feel: 4, legato: true, slur: 0, echo: 1, hall: 1, keepTempo: false });      // connected notes without a slide, every iqa' at its own tempo
+  { slots: SOUND4('orchestra', 'violin'), style: 'maqsum', v: 1, tonic: 0 }, { slots: SOUND4('chaabi', 'kamanja', 'banjo', 'ghaita'), style: 'chaabi', v: 2, tonic: 2 },
+  { slots: SOUND4('kamanja', 'oud', 'chaabi'), style: 'marsaoui', v: 1, tonic: 2 }, { slots: SOUND4('ala', 'oud', 'kamanja'), style: 'btayhi', v: 1, tonic: 0 },
+  { slots: SOUND4('gnawaf', 'guembri', 'flute'), style: 'gnawa68', v: 2, tonic: 2 }, { slots: SOUND4('ghaita', 'nay', 'orchestra'), style: 'reggada', v: 2, tonic: 2 },
+  { slots: SOUND4('strqanun', 'oud', 'nay'), style: 'khaliji', v: 2, tonic: 4 }, { slots: SOUND4('strnaysax', 'violin', 'qanun'), style: 'wahda', v: 1, tonic: 0 }];
+const S = { slots: FACTORY[0].slots, style: 'maqsum', v: 1, tonic: 0, pc: null, names: 'do', first: 60, whites: 15, cat: 'sh', legato: true, slur: 0, echo: 1, feel: 5, orn: false, rash: false, hold: false, one: false, keepTempo: true, autoFill: true, runs: true, rmode: 'auto', sway: 1, hall: .9, a4: 440, transpose: 0, mix: {}, ...store.get('state', {}) };
+if (S.feel !== 5) { if (S.feel < 4) Object.assign(S, { legato: true, slur: 0, echo: 1, hall: 1 }); Object.assign(S, { feel: 5, keepTempo: true, pc: null, rmode: S.rmode === 'left' ? 'left' : 'auto' }); }      // the tempo is the player's; quarter tones are only those set on the strip
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => store.set('state', S), 400); };
 
 /* ---------- the pieces ---------- */
 const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older iPadOS */ }      // sound even with the mute switch on
-const E = new Engine(ctx), T = new Tuning(), A = new Arranger(bandIO(E, { beat, change: () => later(drawArr) }), T), P = new Player(E, A, T, () => later(drawPressed));
+const E = new Engine(ctx), T = Object.assign(new Tuning(), { auto: true }), A = new Arranger(bandIO(E, { beat, change: () => later(drawArr) }), T), P = new Player(E, A, T, () => later(drawPressed));
 const queue = new Set(); function later(fn) { if (!queue.size) requestAnimationFrame(() => { const q = [...queue]; queue.clear(); q.forEach(f => f()); }); queue.add(fn); }
 
 /* ---------- transport ---------- */
 $('vars').innerHTML = [...'ABCD'].map(c => `<button data-v="${'ABCD'.indexOf(c)}">${c}</button>`).join('');
-const start = intro => { wake(); if (A.running) return; A.start(ctx.currentTime + .06, { intro }); pump(); };
+let waiting = false; const start = async intro => { wake(); if (A.running || waiting) return; waiting = true; await Promise.race([Promise.all(takesOf(A.style.id).map(n => E.loadGroup(n))).catch(() => {}), new Promise(r => setTimeout(r, 1500))]); waiting = false; if (A.running) return; A.start(ctx.currentTime + .06, { intro }); pump(); };      // the group sits down before it begins
 tap($('play'), () => A.running ? A.stop(ctx.currentTime) : start(false)); tap($('intro'), () => start(true));
 tap($('sync'), () => { wake(); P.sync = !P.sync; drawArr(); });
 tap($('fillb'), () => A.ask('fill')); tap($('brk'), () => A.ask('brk')); tap($('end'), () => A.ask('end'));
 $('vars').querySelectorAll('button').forEach(b => tap(b, () => { A.setVariation(+b.dataset.v); S.v = +b.dataset.v; save(); }));
-// the tempo knob: turn it, or drag up and down; tap it twice for the usual tempo of the iqa'
-{ const k = $('knob'); let q = null, last = 0; const set = b => A.setBpm(b);
-  k.addEventListener('pointerdown', e => { e.preventDefault(); k.setPointerCapture(e.pointerId); const r = k.getBoundingClientRect(), n = performance.now(); q = { cx: r.left + r.width / 2, cy: r.top + r.height / 2, x: e.clientX, y: e.clientY, bpm: A.bpm, moved: 0, again: n - last < 350 }; last = n; });
-  k.addEventListener('pointermove', e => { if (!q) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; q.moved += Math.hypot(dx, dy); if (q.moved < 4) return; last = 0;
-    const rx = q.x - q.cx, ry = q.y - q.cy, r = Math.hypot(rx, ry) || 1, ux = rx / r, uy = ry / r, out = dx * ux + dy * uy, round = (dy * ux - dx * uy) / Math.max(r, 24), far = r > 12;      // the movement, split into turning and pulling
-    q.bpm = Math.max(36, Math.min(240, q.bpm + (far ? round * 14 + (out * ux - out * uy) * .28 : (dx - dy) * .28))); q.x = e.clientX; q.y = e.clientY; set(Math.round(q.bpm)); });
-  for (const n of ['pointerup', 'pointercancel']) k.addEventListener(n, () => { if (q?.again && q.moved < 4) { set(A.style.bpm); last = 0; } q = null; });
-  k.addEventListener('wheel', e => { e.preventDefault(); set(Math.round(A.bpm) - Math.sign(e.deltaY)); }, { passive: false });
-  k.addEventListener('keydown', e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key]; if (d) { e.preventDefault(); set(Math.round(A.bpm) + d); } }); }
+// the big tempo dial: it turns with the finger, a quarter turn is about 22 beats; tap it twice for the usual tempo of the iqa'
+const TURN = 4;      // degrees of the dial for one beat per minute
+{ const k = $('knob'), set = b => A.setBpm(Math.round(b)), usual = () => set(A.style.bpm); let q = null, last = 0;
+  k.addEventListener('pointerdown', e => { if (q) return; e.preventDefault(); try { k.setPointerCapture(e.pointerId); } catch { /* synthetic */ } const r = k.getBoundingClientRect(), n = performance.now(); q = { id: e.pointerId, cx: r.left + r.width / 2, cy: r.top + r.height / 2, R: r.width / 2, x: e.clientX, y: e.clientY, bpm: A.bpm, moved: 0, again: n - last < 350 }; last = n; k.classList.add('hold'); });
+  k.addEventListener('pointermove', e => { if (q?.id !== e.pointerId) return; const ax = q.x - q.cx, ay = q.y - q.cy, bx = e.clientX - q.cx, by = e.clientY - q.cy, near = Math.min(Math.hypot(ax, ay), Math.hypot(bx, by)) < q.R * .2; q.moved += Math.hypot(bx - ax, by - ay);
+    const turn = near ? (ay - by) * .6 : Math.atan2(ax * by - ay * bx, ax * bx + ay * by) * 180 / Math.PI; q.x = e.clientX; q.y = e.clientY; q.bpm = Math.max(36, Math.min(240, q.bpm + turn / TURN)); if (q.moved > 5) { last = 0; if (Math.round(q.bpm) !== Math.round(A.bpm)) set(q.bpm); } });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) k.addEventListener(n, e => { if (q?.id !== e.pointerId) return; if (n === 'pointerup' && q.again && q.moved < 5) { usual(); last = 0; } q = null; k.classList.remove('hold'); });
+  k.addEventListener('wheel', e => { e.preventDefault(); set(A.bpm - Math.sign(e.deltaY)); }, { passive: false }); tap($('usual'), usual);
+  k.addEventListener('keydown', e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key]; if (d) { e.preventDefault(); set(A.bpm + d); } }); }
 let taps = []; tap($('tap'), () => { const n = performance.now(); taps = taps.filter(t => n - t < 2500); taps.push(n); if (taps.length > 2) { taps = taps.slice(-6); A.setBpm(Math.round(60000 * (taps.length - 1) / (taps.at(-1) - taps[0]))); } });
 function beat(b) {
   setTimeout(() => {
@@ -55,17 +55,17 @@ function pump() { const n = ctx.currentTime; if (ctx.state === 'running') { A.ti
 setInterval(pump, 25);
 function drawArr() {
   $('play').className = 'go' + (A.running ? ' on' : ''); $('play').innerHTML = A.running ? '<b lang="ar">وقف</b><i>Stop</i>' : '<b lang="ar">إيقاع</b><i>Start</i>';
-  $('sync').classList.toggle('on', P.sync); { const b = Math.round(A.bpm), a = (b - 36) / 204 * 270; if ($('bpm').textContent !== '' + b || !$('knob').hasAttribute('aria-valuenow')) { $('bpm').textContent = b; $('knob').setAttribute('aria-valuenow', b); $('knob').querySelector('g').setAttribute('transform', `rotate(${a - 135})`); $('knob').querySelector('.fl').setAttribute('stroke-dasharray', `${a} 400`); } } if (!A.running) [...$('lamps').children].forEach(u => u.className = '');
+  $('sync').classList.toggle('on', P.sync); { const b = Math.round(A.bpm), a = (b - 36) / 204 * 270; if ($('bpm').textContent !== '' + b || !$('knob').hasAttribute('aria-valuenow')) { $('bpm').textContent = b; $('knob').setAttribute('aria-valuenow', b); $('wheel').setAttribute('transform', `rotate(${(b - 36) * TURN})`); $('knob').querySelector('.fl').setAttribute('stroke-dasharray', `${a} 400`); } } $('usual').lastChild.textContent = `Usual ${A.style.bpm}`; if (!A.running) [...$('lamps').children].forEach(u => u.className = '');
   $('vars').querySelectorAll('button').forEach((b, i) => b.className = i === A.v ? 'on' : i === A.pend.v ? 'wait' : '');
   for (const [id, k] of [['fillb', 'fill'], ['brk', 'brk'], ['end', 'end']]) $(id).classList.toggle('wait', !!A.pend[k]);
   $('slist').querySelectorAll('[data-s]').forEach(b => { const on = b.dataset.s === A.style.id, w = A.pend.style?.id === b.dataset.s; b.className = w ? 'wait' : on ? 'on' : ''; const s = b.querySelector('s'); if (w && !s) b.insertAdjacentHTML('beforeend', `<s>${A.beatsLeft()}</s>`); else if (!w && s) s.remove(); });
-  $('degs').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.pc === A.root)); if (S.style !== A.style.id) { S.style = A.style.id; save(); }
+  if (S.tonic !== T.tonic) { S.tonic = T.tonic; save(); } if (S.style !== A.style.id) { S.style = A.style.id; save(); }
 }
 
 /* ---------- iqa'at ---------- */
 function drawStyles() {
   $('cats').innerHTML = CATS.map(c => `<button data-c="${c.id}" class="${c.id === S.cat ? 'on' : ''}" title="${esc(c.en)}"><b lang="ar" style="font-size:13px">${c.ar}</b><i>${esc(c.en.replace(' and ', ', '))}</i></button>`).join('');
-  $('slist').innerHTML = STYLES.filter(s => s.cat === S.cat).sort((a, b) => !!PERF.styles[b.id] - !!PERF.styles[a.id]).map(s => `<button data-s="${s.id}"><b lang="ar">${esc(s.ar)}</b><i>${PERF.styles[s.id] && s.cat !== 'my' ? '<em>MIDI</em> ' : ''}${esc(s.en)} · ${s.m.name.split(' ')[0]}</i></button>`).join('') + (S.cat === 'my' ? '<button id="addmid" class="add"><b lang="ar">أضف ملف</b><i>Add .mid or .sty files</i></button>' + (mine().length ? '<button id="delmid" class="add"><b lang="ar">احذف</b><i>Remove the one playing</i></button>' : '<p>Rhythms from MIDI files or Yamaha style files you own play here with the sounds of this keyboard. They stay on this iPad.</p>') : ''); drawArr();
+  $('slist').innerHTML = STYLES.filter(s => s.cat === S.cat).sort((a, b) => !!(GROUP[b.id] || PERF.styles[b.id]) - !!(GROUP[a.id] || PERF.styles[a.id])).map(s => `<button data-s="${s.id}"><b lang="ar">${esc(s.ar)}</b><i>${GROUP[s.id] ? '' : PERF.styles[s.id] && s.cat !== 'my' ? '<em>MIDI</em> ' : ''}${esc(s.en)} · ${s.m.name.split(' ')[0]}</i></button>`).join('') + (S.cat === 'my' ? '<button id="addmid" class="add"><b lang="ar">أضف ملف</b><i>Add .mid or .sty files</i></button>' + (mine().length ? '<button id="delmid" class="add"><b lang="ar">احذف</b><i>Remove the one playing</i></button>' : '<p>Rhythms from MIDI files or Yamaha style files you own play here with the sounds of this keyboard. They stay on this iPad.</p>') : ''); drawArr();
 }
 $('cats').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.cat = b.dataset.c; save(); drawStyles(); } });
 $('slist').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'addmid') $('file').click(); else if (b.id === 'delmid') removeMine(); else pickStyle(b.dataset.s); });
@@ -78,38 +78,28 @@ $('file').addEventListener('change', async e => {
 });
 function removeMine() { const id = (A.pend.style || A.style).id; if (!id.startsWith('my:')) return; if (A.running) A.stop(ctx.currentTime); store.set('mine', mine().filter(x => x.id !== id)); disown(id); A.setStyle(STYLES.find(s => s.cat === 'my')?.id || 'chaabi'); drawStyles(); }
 function pickStyle(id) { const s = STYLES.find(x => x.id === id); needs(s); A.setStyle(id); }
-const needs = s => [...(s.tk ? ['takes'] : []), 'percussion', 'strings', 'lowstrings', 'spiccato', 'qanun', s.bass, s.comp].filter(Boolean).forEach(i => E.load(i).catch(() => {}));
+const needs = s => { takesOf(s.id).forEach(n => E.loadGroup(n).catch(() => {})); [...(s.tk ? ['takes'] : []), 'percussion', 'strings', 'lowstrings', 'spiccato', 'qanun', s.bass, s.comp].filter(Boolean).forEach(i => E.load(i).catch(() => {})); };
 
-/* ---------- maqam and quarter tones ---------- */
+/* ---------- quarter tones and where the bass comes from ---------- */
 const nm = pc => NOTES[S.names][mod(pc, 12)], half = c => c === 0 ? '' : c === -50 ? '½♭' : (c > 0 ? '+' : '−') + Math.abs(Math.round(c));
-$('mlist').innerHTML = MAQAMAT.map(m => `<button data-m="${m.id}"><b lang="ar">${esc(m.ar)}</b><i>${esc(m.en)}</i></button>`).join('');
-$('mlist').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMaqam(b.dataset.m); });
-function setMaqam(id, tonic) { const m = MAQAMAT.find(x => x.id === id); S.maqam = id; S.tonic = tonic ?? m.on; S.pc = null; T.apply(m, S.tonic); tuned(); }
-function tuned() { P.retune(); if (A.rootMode === 'auto' && !A.running) A.root = T.tonic; S.pc = { pc: [...T.pc], key: T.key }; save(); drawTuning(); drawArr(); }
-function drawTuning() {
-  $('tonics').innerHTML = [...Array(12)].map((_, i) => `<button data-t="${i}" class="${i === S.tonic ? 'on' : ''}">${nm(i)}</button>`).join('');
-  $('mlist').querySelectorAll('button').forEach((b, i) => b.className = (MAQAMAT[i].id === S.maqam ? 'on ' : '') + (MAQAMAT[i].d.some(d => d % 100) || MAQAMAT[i].off ? 'q' : ''));
-  const m = T.maqam; $('now').textContent = `${m.en}, ${nm(S.tonic)}${half(T.pc[S.tonic])}`;
-  $('degs').innerHTML = T.scale.map(s => `<button data-pc="${s.pc}">${nm(s.pc)}${T.pc[s.pc] ? '<br>' + half(T.pc[s.pc]) : ''}</button>`).join(''); drawKeysState(); drawArr();
-}
-$('tonics').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMaqam(S.maqam, +b.dataset.t); });
-$('rmode').innerHTML = [['auto', 'Auto'], ['pads', 'Pads'], ['left', 'Left hand']].map(([k, n]) => `<button data-r="${k}">${n}</button>`).join('');
-$('rmode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) rootMode(b.dataset.r); });
-function rootMode(m) { S.rmode = A.rootMode = m; P.split = m === 'left' ? 60 : null; if (m === 'left' && S.first >= 60) { S.first = 48; S.whites = Math.max(S.whites, 22); } if (m === 'auto' && !A.running) A.root = T.tonic; $('rmode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.r === m)); save(); buildKeys(); drawArr(); }
-$('degs').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); if (S.rmode === 'auto') rootMode('pads'); A.setRoot(+b.dataset.pc); if (!A.running) E.voice(A.style.bass, A.bassAt(0), ctx.currentTime, { g: .5, out: E.bus.bass, dur: .9 }); });
+function tuned() { P.retune(); S.pc = { pc: [...T.pc], key: T.key }; save(); drawTuning(); }
+function tuneTo(pc) { T.pc.fill(0); if (pc) T.pc.set(pc.pc); T.key = { ...pc?.key }; tuned(); }
+function drawTuning() { $('nat').hidden = !T.pc.some(c => c) && !Object.keys(T.key).length; drawKeysState(); }
+tap($('nat'), () => tuneTo(null));
+function rootMode(m) { S.rmode = A.rootMode = m; P.split = m === 'left' ? 60 : null; if (m === 'left' && S.first >= 60) { S.first = 48; S.whites = Math.max(S.whites, 22); } save(); buildKeys(); }
 
 /* ---------- keyboard ---------- */
 const WH = [0, 2, 4, 5, 7, 9, 11], isW = k => WH.includes(mod(k, 12)); let K = [], W = 80;
 function buildKeys() {
   const w = $('keys').clientWidth; W = w / S.whites; K = []; let x = 0, k = S.first;
   for (let n = 0; n < S.whites; k++) { if (isW(k)) { K.push({ k, x: x * W, w: W, b: false }); x++; n++; } else if (x > 0) K.push({ k, x: x * W - W * .3, w: W * .6, b: true }); }
-  $('keys').innerHTML = K.map(q => `<div class="k ${q.b ? 'b' : 'w'}" style="left:${q.x}px;width:${q.w}px"><svg viewBox="-50 -50 100 100"><use href="#star"/></svg><span></span></div>`).join('');
+  $('keys').innerHTML = K.map(q => `<div class="k ${q.b ? 'b' : 'w'}" style="left:${q.x}px;width:${q.w}px"><span></span></div>`).join('');
   const bw = Math.min(W * .485, 54); $('qs').innerHTML = K.map(q => `<button data-k="${q.k}" class="${q.b ? 'bk' : ''}" style="left:${q.x + q.w / 2 - bw / 2}px;width:${bw - 2}px"></button>`).join('');
   $('qs').className = W < 62 ? 'sm' : ''; K.forEach((q, i) => { q.el = $('keys').children[i]; q.q = $('qs').children[i]; }); $('oct').textContent = `${nm(0)}${Math.floor(S.first / 12) - 1}`; drawKeysState(); drawPressed();
 }
 function drawKeysState() {
-  const inS = new Set(T.scale.map(s => s.pc)); K.forEach(q => {
-    const pc = mod(q.k, 12), c = T.cents(q.k), base = `k ${q.b ? 'b' : 'w'}${inS.has(pc) ? ' s' : ''}${pc === S.tonic ? ' o' : ''}${c ? ' q' : ''}${P.split !== null && q.k < P.split ? ' low' : ''}`; q.base = base; q.el.className = base;
+  K.forEach(q => {
+    const pc = mod(q.k, 12), c = T.cents(q.k), base = `k ${q.b ? 'b' : 'w'}${c ? ' q' : ''}${P.split !== null && q.k < P.split ? ' low' : ''}`; q.base = base; q.el.className = base;
     q.el.lastChild.innerHTML = `${W > 44 || !q.b ? nm(pc) : ''}${c && !q.b ? '<br>' + half(c) : ''}`; q.q.className = (q.b ? 'bk' : '') + (c ? ' q' : ''); q.q.innerHTML = nm(pc) + (c ? '<br>' + half(c) : ''); q.q.setAttribute('aria-label', `Quarter tone on ${nm(pc)}`);
   }); drawPressed();
 }
@@ -160,15 +150,16 @@ function mixer() {
   const seg = (k, opts, v) => opts.map(([x, n]) => `<button data-o="${k}" data-x="${x}" class="${String(v) === String(x) ? 'on' : ''}">${n}</button>`).join('');
   const s = sheet(`<h3>Volume: your sounds and the rhythm</h3><div class="cols">${rowH('lead', 'الأصوات', 'Sounds (what you play)', mixOf('lead'))}${rowH('band', 'الإيقاع', 'Rhythm (the whole band)', mixOf('band'))}</div><h3>Inside the rhythm</h3><div class="cols">${BUS.map(b => rowH(b[0], b[1], b[2], mixOf(b[0]))).join('')}</div><h3>Percussion of ${esc(A.style.en)}</h3><div class="cols">${players(A.style).map(l => rowH(l, ...LAYER_NAMES[l], mixOf(l))).join('')}</div>
   <h3>Feel and space</h3><div class="cols">${rowH('sway', 'ميلان', 'Groove (sway of the rhythm)', S.sway, 0, 2, .05)}${rowH('slur', 'ربط', 'Slide between notes', S.slur, 0, 2.5, .05)}${rowH('hall', 'قاعة', 'Hall', S.hall, 0, 2, .05)}${rowH('echo', 'صدى', 'Echo', S.echo, 0, 3, .05)}${rowH('a4', 'دوزان', 'Tuning of La (Hz)', S.a4, 430, 450, 1, x => x)}${rowH('transpose', 'تصوير', 'Transpose (half tones)', S.transpose, -12, 12, 1, x => (x > 0 ? '+' : '') + x)}</div>
-  <h3>When the iqa' changes</h3><div class="opt">${seg('keepTempo', [['false', 'Glide to its usual tempo'], ['true', 'Keep my tempo']], S.keepTempo)}</div>
+  <h3>When the iqa' changes</h3><div class="opt">${seg('keepTempo', [['true', 'Keep the same tempo'], ['false', 'Glide to its usual tempo']], S.keepTempo)}</div>
   <div class="opt">${seg('autoFill', [['true', 'Fill before each variation'], ['false', 'No fill']], S.autoFill)} ${seg('runs', [['true', 'String answers on'], ['false', 'Off']], S.runs)}</div>
+  <h3>The bass follows</h3><div class="opt">${seg('rmode', [['auto', 'What I play'], ['left', 'My left hand (keys below middle Do)']], S.rmode)}</div>
   <h3>Note names</h3><div class="opt">${seg('names', [['do', 'Do Ré Mi'], ['abc', 'C D E'], ['ar', 'دو ري مي']], S.names)}</div>
   <h3>Setups 1 to 8</h3><p>Tap a number to call it up. Keep your finger on a number to store everything you hear now under it.</p><div class="opt"><button id="fac">Restore the original 8 setups</button><button id="panic">Stop all notes</button></div>
   <h3>Playing chords with five fingers</h3><p>If the iPad jumps to another app while you play, turn off Settings, Multitasking &amp; Gestures, Four &amp; Five Finger Gestures. Bluetooth speakers and headphones add a delay; use the iPad speakers or a cable for playing.</p>
   <h3>About the sounds and rhythms</h3>${CREDITS}`);
   $('mixb').classList.add('on');
   s.oninput = e => { const k = e.target.dataset.k, x = +e.target.value; if (!k) return; e.target.nextElementSibling.textContent = k === 'a4' ? x : k === 'transpose' ? (x > 0 ? '+' : '') + x : Math.round(x * 100); if (['sway', 'hall', 'echo', 'slur', 'a4', 'transpose'].includes(k)) { S[k] = x; applySet(); P.retune(); save(); } else setMix(k, x); };
-  s.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.o) { const k = b.dataset.o, x = b.dataset.x; S[k] = x === 'true' ? true : x === 'false' ? false : x; s.querySelectorAll(`[data-o="${k}"]`).forEach(q => q.classList.toggle('on', q === b)); applySet(); save(); if (k === 'names') { buildKeys(); drawTuning(); } } if (b.id === 'panic') P.panic(); if (b.id === 'fac') { store.set('regs', null); b.textContent = 'Restored'; } };
+  s.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.o) { const k = b.dataset.o, x = b.dataset.x; S[k] = x === 'true' ? true : x === 'false' ? false : x; s.querySelectorAll(`[data-o="${k}"]`).forEach(q => q.classList.toggle('on', q === b)); applySet(); save(); if (k === 'names') buildKeys(); if (k === 'rmode') rootMode(x); } if (b.id === 'panic') P.panic(); if (b.id === 'fac') { store.set('regs', null); b.textContent = 'Restored'; } };
 }
 tap($('mixb'), () => { if ($('mixb').classList.contains('on')) { $('sheet').hidden = true; $('mixb').classList.remove('on'); } else mixer(); });
 function applySet() { A.sway = S.sway; A.keepTempo = S.keepTempo; A.autoFill = S.autoFill; A.runs = S.runs; T.a4 = S.a4; T.transpose = S.transpose; E.wet.gain.value = S.hall; E.setEcho(S.echo); P.slur = S.slur; drawEcho(); }
@@ -188,10 +179,10 @@ let echoOpen = false; $('echob').addEventListener('pointerdown', () => { echoOpe
 /* ---------- setups 1 to 8 ---------- */
 $('regs').innerHTML = [...Array(8)].map((_, i) => `<button data-i="${i}" aria-label="Setup ${i + 1}">${i + 1}</button>`).join('');
 const regs = () => store.get('regs', null) || structuredClone(FACTORY);
-$('regs').querySelectorAll('button').forEach((b, i) => { let h, long; b.addEventListener('pointerdown', e => { e.preventDefault(); long = false; h = setTimeout(() => { long = true; const r = regs(); r[i] = structuredClone({ slots: S.slots, style: (A.pend.style || A.style).id, v: A.v, bpm: Math.round(A.bpm), maqam: S.maqam, tonic: S.tonic, pc: S.pc, mix: S.mix }); store.set('regs', r); b.textContent = '✓'; setTimeout(() => b.textContent = i + 1, 900); }, 650); }); b.addEventListener('pointerup', () => { clearTimeout(h); if (!long) recall(i); }); b.addEventListener('pointercancel', () => clearTimeout(h)); b.addEventListener('click', e => { if (e.detail === 0) recall(i); }); });
+$('regs').querySelectorAll('button').forEach((b, i) => { let h, long; b.addEventListener('pointerdown', e => { e.preventDefault(); long = false; h = setTimeout(() => { long = true; const r = regs(); r[i] = structuredClone({ slots: S.slots, style: (A.pend.style || A.style).id, v: A.v, bpm: Math.round(A.bpm), tonic: T.tonic, pc: S.pc, mix: S.mix }); store.set('regs', r); b.textContent = '✓'; setTimeout(() => b.textContent = i + 1, 900); }, 650); }); b.addEventListener('pointerup', () => { clearTimeout(h); if (!long) recall(i); }); b.addEventListener('pointercancel', () => clearTimeout(h)); b.addEventListener('click', e => { if (e.detail === 0) recall(i); }); });
 function recall(i) {
   const r = regs()[i]; S.slots = structuredClone(r.slots); S.slots.forEach((_, n) => slot(n)); drawSlots(); const st = STYLES.find(s => s.id === r.style) || STYLES[0]; S.cat = st.cat; pickStyle(st.id); if (r.bpm && !A.running) A.setBpm(r.bpm);
-  if (A.running && A.pend.style) { if (r.v !== A.v) A.pend.v = r.v; } else A.setVariation(r.v); setMaqam(r.maqam, r.tonic); if (r.pc) { T.pc.set(r.pc.pc); T.key = { ...r.pc.key }; tuned(); } if (r.mix) { S.mix = { ...r.mix, lead: mixOf('lead'), band: mixOf('band') }; applyMix(); } drawStyles(); $('regs').querySelectorAll('button').forEach((b, n) => b.classList.toggle('on', n === i)); $('sheet').hidden = true; $('mixb').classList.remove('on');
+  if (A.running && A.pend.style) { if (r.v !== A.v) A.pend.v = r.v; } else A.setVariation(r.v); tuneTo(r.pc); if (r.mix) { S.mix = { ...r.mix, lead: mixOf('lead'), band: mixOf('band') }; applyMix(); } drawStyles(); $('regs').querySelectorAll('button').forEach((b, n) => b.classList.toggle('on', n === i)); $('sheet').hidden = true; $('mixb').classList.remove('on');
 }
 const applyMix = () => { setMix('lead', mixOf('lead')); for (const b of BUS) setMix(b[0], mixOf(b[0])); for (const l in LAYER_NAMES) setMix(l, mixOf(l)); };
 
@@ -222,15 +213,15 @@ if ('serviceWorker' in navigator && !/^(localhost|127)/.test(location.hostname) 
   navigator.serviceWorker?.addEventListener('controllerchange', () => { if (had && !begun) location.reload(); });
   navigator.serviceWorker?.register('sw.js').then(r => { const swap = () => { if (had && !begun) r.waiting?.postMessage('go'); }; swap(); r.addEventListener('updatefound', () => { const n = r.installing; n?.addEventListener('statechange', () => { if (n.state === 'installed') swap(); }); }); }).catch(() => {});
   navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.ready.then(() => { $('tip').textContent += ' Everything is stored: it now also plays without internet.'; }); }
-if (S.pc) { T.apply(MAQAMAT.find(m => m.id === S.maqam) || MAQAMAT[0], S.tonic); T.pc.set(S.pc.pc); T.key = { ...S.pc.key }; } else T.apply(MAQAMAT.find(m => m.id === S.maqam) || MAQAMAT[0], S.tonic);
+T.apply(undefined, S.tonic); T.pc.fill(0); if (S.pc) { T.pc.set(S.pc.pc); T.key = { ...S.pc.key }; }
 for (const x of mine()) own(x.id, x.name, x.p);
-A.setStyle(STYLES.some(s => s.id === S.style) ? S.style : 'chaabi'); A.v = S.v; S.cat = STYLES.find(s => s.id === A.style.id).cat; applySet(); drawStyles(); buildKeys(); rootMode(S.rmode === 'pads' ? 'auto' : S.rmode); drawTuning(); drawSlots();
+A.setStyle(STYLES.some(s => s.id === S.style) ? S.style : 'chaabi'); A.v = S.v; S.cat = STYLES.find(s => s.id === A.style.id).cat; applySet(); drawStyles(); buildKeys(); rootMode(S.rmode); drawTuning(); drawSlots();
 (async () => {
   try {
-    const midi = fetch('midi.json').then(r => r.json()).then(d => { perform(d); drawStyles(); }); await E.init(); await midi; applyMix(); S.slots.forEach((s, i) => E.setSlot(i, s)); needs(A.style);
-    const must = [...new Set(['percussion', A.style.bass, ...S.slots.filter(s => s.on).flatMap(s => patch(s.id).parts.map(p => p.i))])]; let n = 0; const show = () => $('load').textContent = `Loading sounds ${Math.round(n / must.length * 100)}%`; show();
-    await Promise.all(must.map(i => E.load(i).then(() => { n++; show(); }))); $('load').textContent = 'Tap to play'; $('go').disabled = false;
+    const midi = fetch('midi.json').then(r => r.json()).then(d => { perform(d); drawStyles(); }); await E.init(); await midi; applyMix(); S.slots.forEach((s, i) => E.setSlot(i, s)); needs(A.style); const grp = takesOf(A.style.id);
+    const must = [...new Set(['percussion', A.style.bass, ...S.slots.filter(s => s.on).flatMap(s => patch(s.id).parts.map(p => p.i))])]; let n = 0; const show = () => $('load').textContent = `Loading sounds ${Math.round(n / (must.length + grp.length) * 100)}%`; show();
+    await Promise.all([...must.map(i => E.load(i)), ...grp.map(g => E.loadGroup(g))].map(p => p.then(() => { n++; show(); }))); $('load').textContent = 'Tap to play'; $('go').disabled = false;
   } catch (e) { $('load').textContent = 'Sounds did not load. Tap to retry'; $('go').disabled = false; $('go').onclick = () => location.reload(); console.error(e); return; }
   $('go').onclick = () => { wake(); $('start').remove(); };
 })();
-window.tarab = { PERF, E, A, T, P, S, ctx, recall, setMaqam, pickStyle, INST, COMBOS };
+window.tarab = { PERF, E, A, T, P, S, ctx, recall, tuneTo, pickStyle, INST, COMBOS };

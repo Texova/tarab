@@ -12,7 +12,7 @@ export class Player {
     if (this.split !== null && key < this.split) { this.A.setRoot(key); this.down.set(id, { key }); if (!this.A.running) this.E.voice(this.A.style.bass, this.A.bassAt(0), t, { g: .5, out: this.E.bus.bass, dur: .9 }); return this.onkeys(); }
     if (this.latched.length && ![...this.down.values()].some(d => d.note)) { this.latched.forEach(d => this.end(d)); this.latched = []; }
     let prev = null; const held = [...this.down.values()].filter(d => d.note && !d.mute), p = this.tuning.pitch(key);
-    if (this.legato) {
+    if (this.legato && !this.E.poly) {
       if (held.length === 1 && t - held[0].note.t > .05 && Math.abs(held[0].note.p - p) < 13) { const d = held[0]; prev = d.note; prev.on = false; d.mute = true; if (d.h) d.h.off ||= t; }
       else if (!held.length && this.last && t - this.last.off < .26 && Math.abs(this.last.note.p - p) < 13) prev = this.last.note;      // finger lifted a moment ago: still one breath
     }
@@ -26,13 +26,13 @@ export class Player {
     return { key, vel, note: this.E.noteOn(p, { vel, prev, turn, glide: prev ? this.glide(p, prev) : .09 }), h: this.A.keyOn(key, this.now) };
   }
   // a connected line lingers a moment after the finger, so the next note can take over from a sounding one
-  end(d) { this.E.noteOff(d.note, this.now + (this.legato ? .07 : 0)); if (d.h && !d.h.off) d.h.off = this.now; }
+  end(d) { this.E.noteOff(d.note, this.now + (this.legato && !this.E.poly ? .07 : 0)); if (d.h && !d.h.off) d.h.off = this.now; }
   release(id) {
     const d = this.down.get(id); if (!d) return; this.down.delete(id);
     if (d.note) {
       if (this.hold && !d.mute) this.latched.push(d); else if (!d.mute) { this.end(d); this.last = this.down.size ? null : { note: d.note, off: this.now }; }
       const back = [...this.down.values()].filter(q => q.mute).at(-1);                         // slide back to the key still held (trills)
-      if (this.legato && !d.mute && back) { const n = this.begin(back.key, back.vel, d.note); Object.assign(back, n, { mute: false }); }
+      if (this.legato && !this.E.poly && !d.mute && back) { const n = this.begin(back.key, back.vel, d.note); Object.assign(back, n, { mute: false }); }
     }
     this.onkeys();
   }

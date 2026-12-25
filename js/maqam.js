@@ -40,6 +40,9 @@ export const MAQAMAT = [
 ];
 export const mod = (a, n) => ((a % n) + n) % n;
 
+// the shapes of these scales on the keys (a half flat sits on its own key), for hearing by ear which one is being played
+const SHAPES = [...new Map(MAQAMAT.filter(m => !m.off && m.d.length === 7).map(m => { const k = m.d.map(c => Math.ceil(c / 100)); return [k.join(), k]; })).values()];
+
 export class Tuning {
   constructor() { this.maqam = MAQAMAT[0]; this.tonic = 0; this.pc = new Float32Array(12); this.key = {}; this.a4 = 440; this.transpose = 0; this.apply(); }
   /** set the 12 keys from the maqam; single-key changes are cleared */
@@ -49,6 +52,14 @@ export class Tuning {
       const abs = tonic * 100 + (maqam.off || 0) + c, k = Math.ceil(abs / 100 - 1e-6), pc = mod(k, 12);
       this.pc[pc] = abs - k * 100; return { k: k - tonic, pc };         // k = semitone keys above the tonic key
     });
+  }
+  /** no maqam is chosen any more: the keyboard listens. notes: [[key class, seconds]], the last one is where the melody rests now.
+      Only the home note and the scale of the accompaniment follow; the keys keep the tuning the player gave them */
+  learn(notes) {
+    const W = new Float32Array(12); let sum = 0; notes.forEach(([pc, d], i) => { const w = Math.min(1, d + .12) * (.45 + .55 * (i + 1) / notes.length); W[pc] += w; sum += w; }); if (!sum) return;
+    const last = notes.at(-1)[0], now = this.scale.map(s => s.k).join(); let best = -9, B = null;
+    for (let t = 0; t < 12; t++) SHAPES.forEach((K, i) => { const inside = K.reduce((a, k) => a + W[(t + k) % 12], 0) / sum, s = inside - 1.6 * (1 - inside) + .5 * W[t] / sum + .06 * (W[(t + 7) % 12] > 0) + (last === t ? .1 : 0) + (notes[0][0] === t ? .06 : 0) + (t === this.tonic ? .07 : 0) + (t === this.tonic && K.join() === now ? .05 : 0) - i * .002; if (s > best) { best = s; B = [t, K]; } });
+    this.tonic = B[0]; this.scale = B[1].map(k => ({ k, pc: (B[0] + k) % 12 }));
   }
   cents(key) { return key in this.key ? this.key[key] : this.pc[mod(key, 12)]; }
   /** sounding pitch of a key as a fractional midi number */

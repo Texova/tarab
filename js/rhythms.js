@@ -176,8 +176,21 @@ export function own(id, name, p) {
   const i = S.findIndex(x => x.id === id); if (i < 0) S.push(st); else S[i] = st; const { fA, fB, fC, fD, A, B, C, D } = p.sec, f = [fA, fB, fC, fD].filter(Boolean); PERF.styles[id] = { ...(A && { A }), ...(B && { B }), ...(C && { C }), ...(D && { D }), ...(f.length && { f }) }; return st;
 }
 export function disown(id) { const i = S.findIndex(x => x.id === id); if (i >= 0) S.splice(i, 1); delete PERF.styles[id]; }
+// Whole groups playing together (samples/loops.json): the takes of variations A B C D. "x+y" = two groups at once, ".1" = the second half of a take.
+export const GROUP = {
+  chaabi: 'chab1 chab8 wedding1 wedding1+chab8', chaabi_swaken: 'aita5 jebb8 issawa1 issawa1+aita5', chaabi_rapid: 'rapid5 rapid2 rapid4 rapid9+rapid3', chaabi_nass: 'nass1 nass1.1 chab8 chab8+nass1',
+  marsaoui: 'aita2 aita4 aita10 aita4+aita2', hasbaoui: 'hasbb3 hasbb3.1 allaoui1 hasbb3+allaoui1', zaari: 'aita10 wedding1 rapid10 wedding1+aita10', jebli: 'jebli1 jebb8 jebb4 jebb8+jebli1', berouali: 'nass1 aita10 chab8 chab8+aita10', filalia: 'issb5 aita4 jebb8 aita4+issb5',
+  gnawa68: 'gnad2 gnad2.1 gnawa1 gnawa1+gnad2', gnawa_trance: 'gnawa1 gnawa1.1 gnad2 gnad2+gnawa1', issawa: 'issb5 issawa1 issawa1.1 issawa1+issb5', hamadcha: 'issawa1.1 dakd4 aita10 issawa1+dakd4', aissaoui_hadra: 'allaoui1.1 issb5 hasbb3 issb5+allaoui1',
+  ahidous: 'jebb4.1 issb5 allaoui1 jebb4+issb5', houara: 'abidat2.1 dakd4 wedding1 dakd4+abidat2', dakka68: 'dakd4.1 dakd4 chab1 dakd4+chab1', abidat: 'abidat2.1 abidat2 aita10 abidat2+aita10', allaoui: 'allaoui1 allaoui1.1 hasbb3 allaoui1+hasbb3', chelha: 'allaoui1.1 jebb4.1 hasbb3 jebb4+allaoui1',
+  quddam: 'jebli1 jebli1.1 jebb8 jebb8+jebli1', malhoun68: 'nass1 jebli1 aita5 aita5+jebli1', andalus: 'jebli1.1 jebli1 hasbb3 hasbb3+jebli1', raicha: 'jebb8 chab1 chab8 chab8+jebb8', hassani: 'allaoui1.1 allaoui1 hasbb3 hasbb3+allaoui1', moroccan_slow: 'jebli1 hasbb3.1 hasbb3 hasbb3+allaoui1',
+  reggada: 'reggada3 reggada4 reggada1 reggada1+reggada3', gnawa44: 'gnawb1 gnawb1.1 gnawc1 gnawb1+gnawc1', dakka: 'dakkb1 dakkb2 dakkb2.1 dakkb2+dakkb1', ahwash: 'ahwash4 ahwash1 ahwash1.1 ahwash1+ahwash4', rways: 'chelhb4 chelhb4.1 ahwash4 chelhb4+ahwash4',
+  haddari: 'rai4 dakkb1 rai2 rai4+dakkb1', moroccan_asri: 'rai4 rai4.1 rai2 rai2+rai4', maghribi_pop: 'rai2 rai2.1 rai4 rai4+rai2', rai44: 'rai4.1 rai2 rai2.1 rai2+rai4', jilala: 'hasd3 dakkb1 hasd3.1 hasd3+dakkb2',
+};
+for (const id in GROUP) GROUP[id] = GROUP[id].split(' ').map(v => v.split('+').map(x => { const [n, half] = x.split('.'); return { n, half: half ? 1 : 0 }; }));
+/** the names of every take an iqa' needs */
+export const takesOf = id => [...new Set((GROUP[id] || []).flat().map(x => x.n))];
 export const LAYERS = ['drb', 'doh', 'riq', 'ben', 'taa', 'tar', 'tbl', 'qrq', 'clp', 'sag'];
-export const LAYER_NAMES = { drb: ['دربوكة', 'Darbuka'], doh: ['دهلة', 'Duholla'], riq: ['رق', 'Riq'], ben: ['بندير', 'Bendir'], taa: ['تعريجة', 'Taarija'], tar: ['طر', 'Tar'], tbl: ['طبل', 'Tbel'], qrq: ['قراقب', 'Qraqeb'], clp: ['تصفيق', 'Claps'], sag: ['صاجات', 'Sagat'] };
+export const LAYER_NAMES = { grp: ['المجموعة', 'The percussion group'], drb: ['دربوكة', 'Darbuka'], doh: ['دهلة', 'Duholla'], riq: ['رق', 'Riq'], ben: ['بندير', 'Bendir'], taa: ['تعريجة', 'Taarija'], tar: ['طر', 'Tar'], tbl: ['طبل', 'Tbel'], qrq: ['قراقب', 'Qraqeb'], clp: ['تصفيق', 'Claps'], sag: ['صاجات', 'Sagat'] };
 
 // stroke -> [sample key, level]. Capitals carry the iqa'; small letters are the touches in between, which real
 // players keep 12 to 25 dB under the main strokes (measured from recordings).
