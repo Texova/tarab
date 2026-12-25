@@ -24,14 +24,14 @@
   <button id="fillb" class="t"><b lang="ar">فراغ</b><i>Fill</i></button>
   <button id="brk" class="t"><b lang="ar">قفلة</b><i>Break</i></button>
   <button id="end" class="t"><b lang="ar">نهاية</b><i>Ending</i></button>
-  <div id="tempo"><button id="bm" aria-label="Slower">−</button><button id="tap"><b id="bpm">100</b><i>tap tempo</i></button><button id="bp" aria-label="Faster">+</button></div>
+  <div id="tempo"><div id="knob" role="slider" tabindex="0" aria-label="Tempo" aria-valuemin="36" aria-valuemax="240"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path class="tr" pathLength="270" d="M-32.5 32.5A46 46 0 1 1 32.5 32.5"/><path class="fl" pathLength="270" d="M-32.5 32.5A46 46 0 1 1 32.5 32.5"/><g><circle r="35"/><path d="M0-31V-13"/></g></svg></div><button id="tap"><b id="bpm">100</b><i>tap tempo</i></button></div>
   <div id="lamps" aria-hidden="true"></div>
   <button id="rec" class="t"><b lang="ar">تسجيل</b><i>Record</i></button>
   <button id="mixb" class="t"><b lang="ar">ميكسر</b><i>Mixer, settings</i></button>
 </header>
 <main id="mid">
-  <section id="sounds"><h2><span lang="ar">الأصوات</span> Sounds</h2><div id="slots"></div></section>
-  <section id="styles"><h2><span lang="ar">الإيقاعات</span> Iqa'at</h2><nav id="cats"></nav><div id="slist" class="list"></div></section>
+  <section id="sounds"><h2><span lang="ar">الأصوات</span> Sounds <input id="v-lead" class="vol" type="range" min="0" max="1.4" step=".02" aria-label="Volume of the sounds you play"></h2><div id="slots"></div></section>
+  <section id="styles"><h2><span lang="ar">الإيقاعات</span> Iqa'at <input id="v-band" class="vol" type="range" min="0" max="1.4" step=".02" aria-label="Volume of the rhythm"></h2><nav id="cats"></nav><div id="slist" class="list"></div></section>
   <section id="maqams"><h2><span lang="ar">المقامات</span> Maqam <em id="now"></em></h2><div id="tonics"></div><div id="mlist" class="list"></div>
     <div id="bassrow"><div class="seg" id="rmode"></div><div id="degs"></div></div></section>
   <div id="sheet" hidden></div>
@@ -50,6 +50,7 @@
 <div id="qt"><button id="scope" class="t"></button><div id="qs"></div></div>
 <div id="keys" aria-label="Keyboard"></div>
 <div id="pop" hidden></div>
+<input id="file" type="file" multiple hidden>
 <div id="start"><div><svg viewBox="-50 -50 100 100" aria-hidden="true"><use href="#star"/></svg><h1 lang="ar">طرب</h1><p>Moroccan and Arabic keyboard</p><button id="go" disabled><span id="load">Loading sounds</span></button><small id="tip"></small></div></div>
 <svg width="0" height="0" style="position:absolute"><defs>
   <g id="star"><path d="M0-44 12.9-31.1H31.1V-12.9L44 0 31.1 12.9V31.1H12.9L0 44-12.9 31.1H-31.1V12.9L-44 0-31.1-12.9V-31.1H-12.9Z" fill="currentColor"/></g></defs></svg>

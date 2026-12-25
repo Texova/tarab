@@ -1,8 +1,9 @@
 import { Engine, LEVELS } from './engine.js';
 import { INST, COMBOS, GROUPS, patch } from './instruments.js';
 import { MAQAMAT, NOTES, Tuning, mod } from './maqam.js';
-import { STYLES, CATS, LAYER_NAMES } from './rhythms.js';
-import { Arranger, bandIO, compile } from './arranger.js';
+import { STYLES, CATS, LAYER_NAMES, PERF, perform, own, disown } from './rhythms.js';
+import { Arranger, bandIO, players } from './arranger.js';
+import { read } from './midi.js';
 import { Player } from './player.js';
 import { CREDITS } from './credits.js';
 
@@ -34,8 +35,15 @@ tap($('play'), () => A.running ? A.stop(ctx.currentTime) : start(false)); tap($(
 tap($('sync'), () => { wake(); P.sync = !P.sync; drawArr(); });
 tap($('fillb'), () => A.ask('fill')); tap($('brk'), () => A.ask('brk')); tap($('end'), () => A.ask('end'));
 $('vars').querySelectorAll('button').forEach(b => tap(b, () => { A.setVariation(+b.dataset.v); S.v = +b.dataset.v; save(); }));
-const rep = (el, fn) => { let h; tap(el, () => { fn(); clearInterval(h); const t0 = performance.now(); h = setInterval(() => performance.now() - t0 > 350 && fn(), 70); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => el.addEventListener(n, () => clearInterval(h))); };
-rep($('bm'), () => A.setBpm(Math.round(A.bpm) - 1)); rep($('bp'), () => A.setBpm(Math.round(A.bpm) + 1));
+// the tempo knob: turn it, or drag up and down; tap it twice for the usual tempo of the iqa'
+{ const k = $('knob'); let q = null, last = 0; const set = b => A.setBpm(b);
+  k.addEventListener('pointerdown', e => { e.preventDefault(); k.setPointerCapture(e.pointerId); const r = k.getBoundingClientRect(), n = performance.now(); q = { cx: r.left + r.width / 2, cy: r.top + r.height / 2, x: e.clientX, y: e.clientY, bpm: A.bpm, moved: 0, again: n - last < 350 }; last = n; });
+  k.addEventListener('pointermove', e => { if (!q) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; q.moved += Math.hypot(dx, dy); if (q.moved < 4) return; last = 0;
+    const rx = q.x - q.cx, ry = q.y - q.cy, r = Math.hypot(rx, ry) || 1, ux = rx / r, uy = ry / r, out = dx * ux + dy * uy, round = (dy * ux - dx * uy) / Math.max(r, 24), far = r > 12;      // the movement, split into turning and pulling
+    q.bpm = Math.max(36, Math.min(240, q.bpm + (far ? round * 14 + (out * ux - out * uy) * .28 : (dx - dy) * .28))); q.x = e.clientX; q.y = e.clientY; set(Math.round(q.bpm)); });
+  for (const n of ['pointerup', 'pointercancel']) k.addEventListener(n, () => { if (q?.again && q.moved < 4) { set(A.style.bpm); last = 0; } q = null; });
+  k.addEventListener('wheel', e => { e.preventDefault(); set(Math.round(A.bpm) - Math.sign(e.deltaY)); }, { passive: false });
+  k.addEventListener('keydown', e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key]; if (d) { e.preventDefault(); set(Math.round(A.bpm) + d); } }); }
 let taps = []; tap($('tap'), () => { const n = performance.now(); taps = taps.filter(t => n - t < 2500); taps.push(n); if (taps.length > 2) { taps = taps.slice(-6); A.setBpm(Math.round(60000 * (taps.length - 1) / (taps.at(-1) - taps[0]))); } });
 function beat(b) {
   setTimeout(() => {
@@ -47,20 +55,28 @@ function pump() { const n = ctx.currentTime; if (ctx.state === 'running') { A.ti
 setInterval(pump, 25);
 function drawArr() {
   $('play').className = 'go' + (A.running ? ' on' : ''); $('play').innerHTML = A.running ? '<b lang="ar">وقف</b><i>Stop</i>' : '<b lang="ar">إيقاع</b><i>Start</i>';
-  $('sync').classList.toggle('on', P.sync); $('bpm').textContent = Math.round(A.bpm); if (!A.running) [...$('lamps').children].forEach(u => u.className = '');
+  $('sync').classList.toggle('on', P.sync); { const b = Math.round(A.bpm), a = (b - 36) / 204 * 270; if ($('bpm').textContent !== '' + b || !$('knob').hasAttribute('aria-valuenow')) { $('bpm').textContent = b; $('knob').setAttribute('aria-valuenow', b); $('knob').querySelector('g').setAttribute('transform', `rotate(${a - 135})`); $('knob').querySelector('.fl').setAttribute('stroke-dasharray', `${a} 400`); } } if (!A.running) [...$('lamps').children].forEach(u => u.className = '');
   $('vars').querySelectorAll('button').forEach((b, i) => b.className = i === A.v ? 'on' : i === A.pend.v ? 'wait' : '');
   for (const [id, k] of [['fillb', 'fill'], ['brk', 'brk'], ['end', 'end']]) $(id).classList.toggle('wait', !!A.pend[k]);
-  $('slist').querySelectorAll('button').forEach(b => { const on = b.dataset.s === A.style.id, w = A.pend.style?.id === b.dataset.s; b.className = w ? 'wait' : on ? 'on' : ''; const s = b.querySelector('s'); if (w && !s) b.insertAdjacentHTML('beforeend', `<s>${A.beatsLeft()}</s>`); else if (!w && s) s.remove(); });
+  $('slist').querySelectorAll('[data-s]').forEach(b => { const on = b.dataset.s === A.style.id, w = A.pend.style?.id === b.dataset.s; b.className = w ? 'wait' : on ? 'on' : ''; const s = b.querySelector('s'); if (w && !s) b.insertAdjacentHTML('beforeend', `<s>${A.beatsLeft()}</s>`); else if (!w && s) s.remove(); });
   $('degs').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.pc === A.root)); if (S.style !== A.style.id) { S.style = A.style.id; save(); }
 }
 
 /* ---------- iqa'at ---------- */
 function drawStyles() {
   $('cats').innerHTML = CATS.map(c => `<button data-c="${c.id}" class="${c.id === S.cat ? 'on' : ''}" title="${esc(c.en)}"><b lang="ar" style="font-size:13px">${c.ar}</b><i>${esc(c.en.replace(' and ', ', '))}</i></button>`).join('');
-  $('slist').innerHTML = STYLES.filter(s => s.cat === S.cat).map(s => `<button data-s="${s.id}"><b lang="ar">${esc(s.ar)}</b><i>${esc(s.en)} · ${s.m.name.split(' ')[0]}</i></button>`).join(''); drawArr();
+  $('slist').innerHTML = STYLES.filter(s => s.cat === S.cat).sort((a, b) => !!PERF.styles[b.id] - !!PERF.styles[a.id]).map(s => `<button data-s="${s.id}"><b lang="ar">${esc(s.ar)}</b><i>${PERF.styles[s.id] && s.cat !== 'my' ? '<em>MIDI</em> ' : ''}${esc(s.en)} · ${s.m.name.split(' ')[0]}</i></button>`).join('') + (S.cat === 'my' ? '<button id="addmid" class="add"><b lang="ar">أضف ملف</b><i>Add .mid or .sty files</i></button>' + (mine().length ? '<button id="delmid" class="add"><b lang="ar">احذف</b><i>Remove the one playing</i></button>' : '<p>Rhythms from MIDI files or Yamaha style files you own play here with the sounds of this keyboard. They stay on this iPad.</p>') : ''); drawArr();
 }
 $('cats').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.cat = b.dataset.c; save(); drawStyles(); } });
-$('slist').addEventListener('click', e => { const b = e.target.closest('button'); if (b) pickStyle(b.dataset.s); });
+$('slist').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'addmid') $('file').click(); else if (b.id === 'delmid') removeMine(); else pickStyle(b.dataset.s); });
+// the player's own files: read here, kept on this device, never sent anywhere
+function mine() { return store.get('mine', []); }
+$('file').addEventListener('change', async e => {
+  const bad = [], list = mine(); let last; for (const f of e.target.files) { try { const p = read(new Uint8Array(await f.arrayBuffer())), name = f.name.replace(/\.\w+$/, '').slice(0, 40), id = 'my:' + name; for (const k in p.sec) if (/^[ie]/.test(k)) delete p.sec[k]; const i = list.findIndex(x => x.id === id), x = { id, name, p }; if (i < 0) list.push(x); else list[i] = x; own(id, name, p); last = id; } catch (err) { bad.push(`${f.name}: ${err.message}`); } }
+  e.target.value = ''; try { localStorage.setItem('tarab.mine', JSON.stringify(list)); } catch { bad.push('There is no room to keep more files: they play now but are gone when the app closes'); }
+  drawStyles(); if (last) pickStyle(last); if (bad.length) sheet(`<h3>Could not add everything</h3>${bad.map(b => `<p>${esc(b)}</p>`).join('')}`);
+});
+function removeMine() { const id = (A.pend.style || A.style).id; if (!id.startsWith('my:')) return; if (A.running) A.stop(ctx.currentTime); store.set('mine', mine().filter(x => x.id !== id)); disown(id); A.setStyle(STYLES.find(s => s.cat === 'my')?.id || 'chaabi'); drawStyles(); }
 function pickStyle(id) { const s = STYLES.find(x => x.id === id); needs(s); A.setStyle(id); }
 const needs = s => [...(s.tk ? ['takes'] : []), 'percussion', 'strings', 'lowstrings', 'spiccato', 'qanun', s.bass, s.comp].filter(Boolean).forEach(i => E.load(i).catch(() => {}));
 
@@ -134,12 +150,15 @@ function picker(i) {
 }
 
 /* ---------- mixer and settings ---------- */
-const BUS = [['lead', 'اللحن', 'Your playing'], ['perc', 'الإيقاع', 'All percussion'], ['bass', 'الباص', 'Bass'], ['comp', 'النقر', 'Oud / banjo comping'], ['pad', 'خلفية وترية', 'String background'], ['stab', 'ضربات وترية', 'String answers']], LV = Object.fromEntries(LEVELS);
-const setMix = (k, x) => { S.mix[k] = x; E.set(k, (LV[k] ?? 1) * x * x); save(); }, mixOf = k => S.mix[k] ?? 1;
+const BUS = [['perc', 'الإيقاع', 'All percussion'], ['bass', 'الباص', 'Bass'], ['comp', 'النقر', 'Oud / banjo comping'], ['pad', 'خلفية وترية', 'String background'], ['stab', 'ضربات وترية', 'String answers']], LV = Object.fromEntries(LEVELS);
+// two main volumes, the sounds under the fingers (lead) and the whole rhythm section (band), and under the second one a level for each of its parts
+const mixOf = k => S.mix[k] ?? 1, setMix = (k, x) => { S.mix[k] = x; if (k === 'band') BUS.forEach(b => setMix(b[0], mixOf(b[0]))); else E.set(k, (LV[k] ?? 1) * x * x * (BUS.some(b => b[0] === k) ? mixOf('band') ** 2 : 1)); drawVol(); save(); };
+const drawVol = () => { for (const k of ['lead', 'band']) for (const el of [$('v-' + k), $('r-' + k)]) if (el && +el.value !== mixOf(k)) { el.value = mixOf(k); if (el.nextElementSibling?.tagName === 'OUTPUT') el.nextElementSibling.textContent = Math.round(mixOf(k) * 100); } };
+for (const k of ['lead', 'band']) $('v-' + k).addEventListener('input', e => setMix(k, +e.target.value));
 const rowH = (k, ar, en, v, min = 0, max = 1.4, st = .02, f = x => Math.round(x * 100)) => `<label><span><span lang="ar">${ar}</span> ${esc(en)}</span><input type="range" data-k="${k}" id="r-${k}" min="${min}" max="${max}" step="${st}" value="${v}"><output>${f(v)}</output></label>`;
 function mixer() {
   const seg = (k, opts, v) => opts.map(([x, n]) => `<button data-o="${k}" data-x="${x}" class="${String(v) === String(x) ? 'on' : ''}">${n}</button>`).join('');
-  const s = sheet(`<h3>Levels</h3><div class="cols">${BUS.map(b => rowH(b[0], b[1], b[2], mixOf(b[0]))).join('')}</div><h3>Percussion of ${esc(A.style.en)}</h3><div class="cols">${Object.keys(compile(A.style, 3).layers).map(l => rowH(l, ...LAYER_NAMES[l], mixOf(l))).join('')}</div>
+  const s = sheet(`<h3>Volume: your sounds and the rhythm</h3><div class="cols">${rowH('lead', 'الأصوات', 'Sounds (what you play)', mixOf('lead'))}${rowH('band', 'الإيقاع', 'Rhythm (the whole band)', mixOf('band'))}</div><h3>Inside the rhythm</h3><div class="cols">${BUS.map(b => rowH(b[0], b[1], b[2], mixOf(b[0]))).join('')}</div><h3>Percussion of ${esc(A.style.en)}</h3><div class="cols">${players(A.style).map(l => rowH(l, ...LAYER_NAMES[l], mixOf(l))).join('')}</div>
   <h3>Feel and space</h3><div class="cols">${rowH('sway', 'ميلان', 'Groove (sway of the rhythm)', S.sway, 0, 2, .05)}${rowH('slur', 'ربط', 'Slide between notes', S.slur, 0, 2.5, .05)}${rowH('hall', 'قاعة', 'Hall', S.hall, 0, 2, .05)}${rowH('echo', 'صدى', 'Echo', S.echo, 0, 3, .05)}${rowH('a4', 'دوزان', 'Tuning of La (Hz)', S.a4, 430, 450, 1, x => x)}${rowH('transpose', 'تصوير', 'Transpose (half tones)', S.transpose, -12, 12, 1, x => (x > 0 ? '+' : '') + x)}</div>
   <h3>When the iqa' changes</h3><div class="opt">${seg('keepTempo', [['false', 'Glide to its usual tempo'], ['true', 'Keep my tempo']], S.keepTempo)}</div>
   <div class="opt">${seg('autoFill', [['true', 'Fill before each variation'], ['false', 'No fill']], S.autoFill)} ${seg('runs', [['true', 'String answers on'], ['false', 'Off']], S.runs)}</div>
@@ -171,10 +190,10 @@ $('regs').innerHTML = [...Array(8)].map((_, i) => `<button data-i="${i}" aria-la
 const regs = () => store.get('regs', null) || structuredClone(FACTORY);
 $('regs').querySelectorAll('button').forEach((b, i) => { let h, long; b.addEventListener('pointerdown', e => { e.preventDefault(); long = false; h = setTimeout(() => { long = true; const r = regs(); r[i] = structuredClone({ slots: S.slots, style: (A.pend.style || A.style).id, v: A.v, bpm: Math.round(A.bpm), maqam: S.maqam, tonic: S.tonic, pc: S.pc, mix: S.mix }); store.set('regs', r); b.textContent = '✓'; setTimeout(() => b.textContent = i + 1, 900); }, 650); }); b.addEventListener('pointerup', () => { clearTimeout(h); if (!long) recall(i); }); b.addEventListener('pointercancel', () => clearTimeout(h)); b.addEventListener('click', e => { if (e.detail === 0) recall(i); }); });
 function recall(i) {
-  const r = regs()[i]; S.slots = structuredClone(r.slots); S.slots.forEach((_, n) => slot(n)); drawSlots(); const st = STYLES.find(s => s.id === r.style); S.cat = st.cat; pickStyle(r.style); if (r.bpm && !A.running) A.setBpm(r.bpm);
-  if (A.running && A.pend.style) { if (r.v !== A.v) A.pend.v = r.v; } else A.setVariation(r.v); setMaqam(r.maqam, r.tonic); if (r.pc) { T.pc.set(r.pc.pc); T.key = { ...r.pc.key }; tuned(); } if (r.mix) { S.mix = { ...r.mix }; applyMix(); } drawStyles(); $('regs').querySelectorAll('button').forEach((b, n) => b.classList.toggle('on', n === i)); $('sheet').hidden = true; $('mixb').classList.remove('on');
+  const r = regs()[i]; S.slots = structuredClone(r.slots); S.slots.forEach((_, n) => slot(n)); drawSlots(); const st = STYLES.find(s => s.id === r.style) || STYLES[0]; S.cat = st.cat; pickStyle(st.id); if (r.bpm && !A.running) A.setBpm(r.bpm);
+  if (A.running && A.pend.style) { if (r.v !== A.v) A.pend.v = r.v; } else A.setVariation(r.v); setMaqam(r.maqam, r.tonic); if (r.pc) { T.pc.set(r.pc.pc); T.key = { ...r.pc.key }; tuned(); } if (r.mix) { S.mix = { ...r.mix, lead: mixOf('lead'), band: mixOf('band') }; applyMix(); } drawStyles(); $('regs').querySelectorAll('button').forEach((b, n) => b.classList.toggle('on', n === i)); $('sheet').hidden = true; $('mixb').classList.remove('on');
 }
-const applyMix = () => { for (const b of BUS) setMix(b[0], mixOf(b[0])); for (const l in LAYER_NAMES) setMix(l, mixOf(l)); };
+const applyMix = () => { setMix('lead', mixOf('lead')); for (const b of BUS) setMix(b[0], mixOf(b[0])); for (const l in LAYER_NAMES) setMix(l, mixOf(l)); };
 
 /* ---------- recording to a file ---------- */
 let mr = null, dest = null; tap($('rec'), () => {
@@ -204,13 +223,14 @@ if ('serviceWorker' in navigator && !/^(localhost|127)/.test(location.hostname) 
   navigator.serviceWorker?.register('sw.js').then(r => { const swap = () => { if (had && !begun) r.waiting?.postMessage('go'); }; swap(); r.addEventListener('updatefound', () => { const n = r.installing; n?.addEventListener('statechange', () => { if (n.state === 'installed') swap(); }); }); }).catch(() => {});
   navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.ready.then(() => { $('tip').textContent += ' Everything is stored: it now also plays without internet.'; }); }
 if (S.pc) { T.apply(MAQAMAT.find(m => m.id === S.maqam) || MAQAMAT[0], S.tonic); T.pc.set(S.pc.pc); T.key = { ...S.pc.key }; } else T.apply(MAQAMAT.find(m => m.id === S.maqam) || MAQAMAT[0], S.tonic);
-A.setStyle(S.style); A.v = S.v; S.cat = STYLES.find(s => s.id === A.style.id).cat; applySet(); drawStyles(); buildKeys(); rootMode(S.rmode === 'pads' ? 'auto' : S.rmode); drawTuning(); drawSlots();
+for (const x of mine()) own(x.id, x.name, x.p);
+A.setStyle(STYLES.some(s => s.id === S.style) ? S.style : 'chaabi'); A.v = S.v; S.cat = STYLES.find(s => s.id === A.style.id).cat; applySet(); drawStyles(); buildKeys(); rootMode(S.rmode === 'pads' ? 'auto' : S.rmode); drawTuning(); drawSlots();
 (async () => {
   try {
-    await E.init(); applyMix(); S.slots.forEach((s, i) => E.setSlot(i, s)); needs(A.style);
+    const midi = fetch('midi.json').then(r => r.json()).then(d => { perform(d); drawStyles(); }); await E.init(); await midi; applyMix(); S.slots.forEach((s, i) => E.setSlot(i, s)); needs(A.style);
     const must = [...new Set(['percussion', A.style.bass, ...S.slots.filter(s => s.on).flatMap(s => patch(s.id).parts.map(p => p.i))])]; let n = 0; const show = () => $('load').textContent = `Loading sounds ${Math.round(n / must.length * 100)}%`; show();
     await Promise.all(must.map(i => E.load(i).then(() => { n++; show(); }))); $('load').textContent = 'Tap to play'; $('go').disabled = false;
   } catch (e) { $('load').textContent = 'Sounds did not load. Tap to retry'; $('go').disabled = false; $('go').onclick = () => location.reload(); console.error(e); return; }
   $('go').onclick = () => { wake(); $('start').remove(); };
 })();
-window.tarab = { E, A, T, P, S, ctx, recall, setMaqam, pickStyle, INST, COMBOS };
+window.tarab = { PERF, E, A, T, P, S, ctx, recall, setMaqam, pickStyle, INST, COMBOS };
